@@ -11,10 +11,13 @@ export const meQuery = queryOptions({
   },
 });
 
+// ingest_token is not readable directly; managers fetch it via get_ingest_token.
+const ORG_COLUMNS = "id, name, kind, parent_id, is_demo, is_test, expires_at, status, sep_tenant_id, api_mode, mfa_required, contact_email, created_at";
+
 export const orgsQuery = queryOptions({
   queryKey: ["orgs"],
   queryFn: async () => {
-    const { data, error } = await supabase.from("organizations").select("*").order("kind").order("name");
+    const { data, error } = await supabase.from("organizations").select(ORG_COLUMNS).order("kind").order("name");
     if (error) throw error;
     return data;
   },
@@ -23,7 +26,7 @@ export const orgsQuery = queryOptions({
 export const orgQuery = (id: string) => queryOptions({
   queryKey: ["org", id],
   queryFn: async () => {
-    const { data, error } = await supabase.from("organizations").select("*").eq("id", id).single();
+    const { data, error } = await supabase.from("organizations").select(ORG_COLUMNS).eq("id", id).single();
     if (error) throw error;
     return data;
   },

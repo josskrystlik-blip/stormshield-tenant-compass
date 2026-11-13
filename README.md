@@ -2,6 +2,14 @@
 
 This project was built with [Lovable](https://lovable.dev).
 
+## Déploiement on-prem
+
+Consultez le [guide de déploiement on-prem sécurisé](docs/deploiement-on-prem.md) : backend local, variables, compilation Node, démarrage et contrôles avant production.
+
+- `.env.example` : valeurs publiques de compilation.
+- `deploy/runtime.env.example` : modèle serveur à renseigner hors du dépôt.
+- Aucun secret réel n'est fourni ; le guide précise les intégrations restant à valider.
+
 ## Build with Lovable
 
 Open your project in the [Lovable editor](https://lovable.dev) and keep building.

@@ -25,6 +25,11 @@ async function inviteInternal(orgId: string, email: string, role: Role, origin: 
   return { invited: true };
 }
 
+async function assertCanManage(supabase: any, userId: string, orgId: string) {
+  const { data: ok } = await supabase.rpc("can_manage_org", { _user: userId, _org: orgId });
+  if (!ok) throw new Error("Forbidden");
+}
+
 async function getMode(supabase: any, orgId: string): Promise<{ mode: "mock" | "live"; sep: string | null }> {
   const { data } = await supabase.from("organizations").select("api_mode, sep_tenant_id").eq("id", orgId).single();
   return { mode: data?.api_mode ?? "mock", sep: data?.sep_tenant_id ?? null };
@@ -84,6 +89,7 @@ export const createKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orgId: string; module: string; displayName: string; algorithm: string; length: number; usages: string[] }) => d)
   .handler(async ({ data, context }) => {
+    await assertCanManage(context.supabase, context.userId, data.orgId);
     const { mode, sep } = await getMode(context.supabase, data.orgId);
     if (mode === "live") {
       const { sepFetch } = await import("./sep-live.server");
@@ -103,7 +109,8 @@ export const updateKey = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orgId: string; keyId: string; action: "rotate" | "enable" | "disable" }) => d)
   .handler(async ({ data, context }) => {
-    const { data: key, error } = await context.supabase.from("sep_keys").select("*").eq("id", data.keyId).single();
+    await assertCanManage(context.supabase, context.userId, data.orgId);
+    const { data: key, error } = await context.supabase.from("sep_keys").select("*").eq("id", data.keyId).eq("org_id", data.orgId).single();
     if (error || !key) throw new Error("Key not found");
     const { mode, sep } = await getMode(context.supabase, data.orgId);
     if (mode === "live") {
@@ -124,6 +131,7 @@ export const saveModuleConfig = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: { orgId: string; module: "kas" | "dke" | "logs"; config: Record<string, unknown> }) => d)
   .handler(async ({ data, context }) => {
+    await assertCanManage(context.supabase, context.userId, data.orgId);
     const { mode, sep } = await getMode(context.supabase, data.orgId);
     if (mode === "live") {
       const { sepFetch } = await import("./sep-live.server");
