@@ -15,9 +15,14 @@ export const Route = createFileRoute("/_authenticated/dashboard")({
 function Dashboard() {
   const { t } = useT();
   const { data: me } = useQuery(meQuery);
-  const { data: orgs = [] } = useQuery(orgsQuery);
+  const { data: allOrgs = [] } = useQuery(orgsQuery);
   const adminOf = new Set(me?.memberships.filter((m) => m.role === "admin").map((m) => m.org_id));
   // Parents where user can create children: platform/partner orgs they administer (directly or via ancestor)
+  const memberOf = new Set(me?.memberships.map((m) => m.org_id));
+  const isPlatformMember = allOrgs.some((o) => o.kind === "platform" && memberOf.has(o.id));
+  // The shared demo tenant is readable by everyone, but it must not pollute a new partner's own (blank) workspace.
+  const demoOrg = allOrgs.find((o) => o.is_demo && o.kind === "customer");
+  const orgs = isPlatformMember ? allOrgs : allOrgs.filter((o) => !o.is_demo || memberOf.has(o.id));
   const isPlatformAdmin = orgs.some((o) => o.kind === "platform" && adminOf.has(o.id));
   const parents = orgs.filter((o) => o.kind !== "customer" && (adminOf.has(o.id) || isPlatformAdmin));
   const customers = orgs.filter((o) => o.kind === "customer");
@@ -31,7 +36,10 @@ function Dashboard() {
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div><p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">{t("dashboard")}</p><h1 className="text-2xl font-semibold">{t("welcome")}</h1></div>
-        <CreateOrgDialog parents={parents.map((p) => ({ id: p.id, name: p.name, kind: p.kind }))} />
+        <div className="flex items-center gap-3">
+          {demoOrg && !orgs.includes(demoOrg) && <Link to="/orgs/$orgId" params={{ orgId: demoOrg.id }} className="text-sm text-primary hover:underline">{t("viewDemo")}</Link>}
+          <CreateOrgDialog parents={parents.map((p) => ({ id: p.id, name: p.name, kind: p.kind }))} />
+        </div>
       </div>
       <div className="grid gap-4 sm:grid-cols-4">
         {[[t("partners"), orgs.filter((o) => o.kind === "partner").length], [t("customers"), customers.filter((o) => !o.is_test && !o.is_demo).length], [t("test"), customers.filter((o) => o.is_test).length], [t("demo"), customers.filter((o) => o.is_demo).length]].map(([l, n]) => (

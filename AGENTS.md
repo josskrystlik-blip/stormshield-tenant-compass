@@ -30,6 +30,8 @@ use the editor.
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+- Business handler regression tests live in src/test with mocked I/O, and docs/tests-metier.md records the remaining real-integration checks; mocks must not be treated as proof of auth or PostgreSQL RLS enforcement.
+- Keep on-prem instructions in docs/deploiement-on-prem.md with separate public build-time and private runtime templates; this prevents server secrets from entering browser bundles.
 - Tenancy is a tree in `organizations` (platform > partner > customer); access is decided by `has_org_role` over ancestors, so a role on a parent applies to all descendants.
 - Roles live only in `memberships`; invitations take priority, and confirmed self-service partner signups get a new isolated partner with a fixed admin membership via `handle_partner_signup`. Signup metadata never chooses a role or parent; public partner signups are excluded from platform bootstrap.
 - Partner signup profile fields are captured once at account creation in protected `profiles`; provisioning on email confirmation is transactional and idempotent to prevent metadata edits or retries creating extra tenants.

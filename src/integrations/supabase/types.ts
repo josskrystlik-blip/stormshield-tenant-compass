@@ -393,6 +393,7 @@ export type Database = {
         Returns: boolean
       }
       can_view_org: { Args: { _org: string; _user: string }; Returns: boolean }
+      get_ingest_token: { Args: { _org: string }; Returns: string }
       has_org_role: {
         Args: {
           _org: string

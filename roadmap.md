@@ -1,6 +1,12 @@
 # Roadmap
+- [x] Add executable business regression tests and document real-integration coverage gaps — 45 tests pass; GitHub workflow added locally
+- [ ] Complete real business integration tests — requires isolated PostgreSQL/Auth test environment, receiving test email, SEP/SIEM test endpoints; collection endpoint still missing
+- [ ] Establish systematic Git PR delivery and versioned packages/releases — automation not configured yet
+- [ ] Validate PostgreSQL-compatible on-prem installation, including authentication and data access — complete independent installation not tested yet
+- [x] Document on-prem environment configuration and secure service startup
 - [x] Self-service partner signup with email confirmation, partner name and username
 - [ ] Verify signup through email confirmation and first signed-in partner view — requires a receiving email address; reserved test domains are rejected by auth
+- [x] Code published to private GitHub repo `josskrystlik-blip/stormshield-tenant-compass` (one-off snapshot; continuous sync needs Git sync in Project settings → Git)
 - [x] Phase 1: design, FR/EN, sign-in, invitations, MFA TOTP, org hierarchy & roles, mock mode, demo tenant
 - [x] Phase 2: create partners/customers/test tenants, keys (create/rotate/enable), KAS/DKE/logs config
 - [x] Phase 3: log collection endpoint, usage charts + CSV, SIEM destinations (webhook, Splunk HEC, Sentinel, CEF)

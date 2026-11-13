@@ -71,7 +71,7 @@ function OrgPage() {
         </TabsList>
         {!isCustomer && <TabsContent value="children"><Children list={children} /></TabsContent>}
         {isCustomer && <TabsContent value="keys"><Keys orgId={orgId} canManage={rights.manage} /></TabsContent>}
-        {isCustomer && <TabsContent value="config"><Config orgId={orgId} canManage={rights.manage} ingestToken={org.ingest_token} /></TabsContent>}
+        {isCustomer && <TabsContent value="config"><Config orgId={orgId} canManage={rights.manage} /></TabsContent>}
         <TabsContent value="usage"><UsagePanel orgIds={isCustomer ? [orgId] : descendants(orgs, orgId)} /></TabsContent>
         {isCustomer && <TabsContent value="siem"><Siem orgId={orgId} canManage={rights.manage} /></TabsContent>}
         <TabsContent value="users"><Users orgId={orgId} isAdmin={rights.admin} /></TabsContent>
@@ -152,7 +152,8 @@ function Keys({ orgId, canManage }: { orgId: string; canManage: boolean }) {
   );
 }
 
-function Config({ orgId, canManage, ingestToken }: { orgId: string; canManage: boolean; ingestToken: string }) {
+function Config({ orgId, canManage }: { orgId: string; canManage: boolean }) {
+  const { data: ingestToken = "" } = useQuery({ queryKey: ["ingest-token", orgId], enabled: canManage, queryFn: async () => (await supabase.rpc("get_ingest_token", { _org: orgId })).data ?? "" });
   const { t } = useT();
   const qc = useQueryClient();
   const { data: confs = [] } = useQuery(confQuery(orgId));
