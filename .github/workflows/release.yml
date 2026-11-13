@@ -1,0 +1,52 @@
+name: Release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version (ex. v0.1.0)'
+        required: true
+permissions:
+  contents: write
+  packages: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      VERSION: ${{ github.event.inputs.version || github.ref_name }}
+      # Public build-time values only (repository Variables, not Secrets).
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_SUPABASE_PROJECT_ID: ${{ vars.VITE_SUPABASE_PROJECT_ID }}
+      NITRO_PRESET: node-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.3.11'
+      - run: bun install --frozen-lockfile
+      - run: bun run test
+      - run: bun run build
+      - name: Check Node entry exists
+        run: test -f .output/server/index.mjs
+      - name: Package archive
+        run: |
+          tar czf sep-console-$VERSION.tar.gz .output deploy docs drizzle Dockerfile README.md
+          sha256sum sep-console-$VERSION.tar.gz > sep-console-$VERSION.tar.gz.sha256
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push image
+        run: |
+          IMG=ghcr.io/${GITHUB_REPOSITORY,,}
+          docker build -t $IMG:$VERSION -t $IMG:latest .
+          docker push $IMG:$VERSION && docker push $IMG:latest
+      - name: GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$VERSION" sep-console-$VERSION.tar.gz sep-console-$VERSION.tar.gz.sha256 \
+            --title "$VERSION" --generate-notes --target "$GITHUB_SHA"
