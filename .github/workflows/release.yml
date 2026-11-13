@@ -12,7 +12,7 @@ permissions:
   packages: write
 jobs:
   release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     env:
       VERSION: ${{ github.event.inputs.version || github.ref_name }}
       # Public build-time values only (repository Variables, not Secrets).
@@ -21,7 +21,7 @@ jobs:
       VITE_SUPABASE_PROJECT_ID: ${{ vars.VITE_SUPABASE_PROJECT_ID }}
       NITRO_PRESET: node-server
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: '1.3.11'
