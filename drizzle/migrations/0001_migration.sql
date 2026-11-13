@@ -1,0 +1,1 @@
+alter table public.organizations add column ingest_token text not null default encode(gen_random_bytes(24), 'hex');
