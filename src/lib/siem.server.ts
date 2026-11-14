@@ -11,14 +11,21 @@ export async function forwardToSiem(dest: Dest, events: Evt[]): Promise<string> 
     let body: string;
     let contentType = "application/json";
     if (dest.kind === "splunk_hec") {
-      body = events.map((e) => JSON.stringify({ event: e, sourcetype: "stormshield:sep" })).join("\n");
+      body = events
+        .map((e) => JSON.stringify({ event: e, sourcetype: "stormshield:sep" }))
+        .join("\n");
     } else if (dest.format === "cef") {
       body = events.map(toCef).join("\n");
       contentType = "text/plain";
     } else {
       body = JSON.stringify(events);
     }
-    const res = await fetch(dest.endpoint, { method: "POST", headers: { "content-type": contentType }, body, signal: AbortSignal.timeout(8000) });
+    const res = await fetch(dest.endpoint, {
+      method: "POST",
+      headers: { "content-type": contentType },
+      body,
+      signal: AbortSignal.timeout(8000),
+    });
     return res.ok ? "ok" : `HTTP ${res.status}`;
   } catch (e) {
     return e instanceof Error ? e.message.slice(0, 120) : "error";

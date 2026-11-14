@@ -3,9 +3,9 @@ updates:
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }
-    groups: { actions: { patterns: ['*'] } }
+    groups: { actions: { patterns: ["*"] } }
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly }
     open-pull-requests-limit: 3
-    groups: { deps: { patterns: ['*'], update-types: [minor, patch] } }
+    groups: { deps: { patterns: ["*"], update-types: [minor, patch] } }

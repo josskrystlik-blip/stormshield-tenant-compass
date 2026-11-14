@@ -6,11 +6,20 @@ export const SILENCE_HOURS = 24;
 
 export type ExpiryPhase = "none" | "ok" | "soon" | "expired";
 
-export function expiryState(org: { is_test: boolean; expires_at: string | null; status?: string }, now = Date.now()) {
-  if (!org.is_test || !org.expires_at) return { phase: "none" as ExpiryPhase, daysLeft: null as number | null };
+export function expiryState(
+  org: { is_test: boolean; expires_at: string | null; status?: string },
+  now = Date.now(),
+) {
+  if (!org.is_test || !org.expires_at)
+    return { phase: "none" as ExpiryPhase, daysLeft: null as number | null };
   const ms = Date.parse(org.expires_at) - now;
   const daysLeft = Math.ceil(ms / DAY);
-  const phase: ExpiryPhase = ms <= 0 || org.status === "suspended" ? "expired" : daysLeft <= EXPIRY_WARNING_DAYS ? "soon" : "ok";
+  const phase: ExpiryPhase =
+    ms <= 0 || org.status === "suspended"
+      ? "expired"
+      : daysLeft <= EXPIRY_WARNING_DAYS
+        ? "soon"
+        : "ok";
   return { phase, daysLeft: Math.max(daysLeft, 0) };
 }
 
@@ -22,8 +31,14 @@ export function extendedExpiry(expiresAt: string | null, now = Date.now()) {
 
 export type HealthLevel = "ok" | "silent" | "never" | "siem_error";
 
-export function healthState(lastEventAt: string | null, siem: { enabled: boolean; last_status: string | null }[], now = Date.now()) {
-  const siemErrors = siem.filter((d) => d.enabled && d.last_status && d.last_status !== "ok").length;
+export function healthState(
+  lastEventAt: string | null,
+  siem: { enabled: boolean; last_status: string | null }[],
+  now = Date.now(),
+) {
+  const siemErrors = siem.filter(
+    (d) => d.enabled && d.last_status && d.last_status !== "ok",
+  ).length;
   let level: HealthLevel = "ok";
   if (!lastEventAt) level = "never";
   else if (now - Date.parse(lastEventAt) > SILENCE_HOURS * 3600000) level = "silent";

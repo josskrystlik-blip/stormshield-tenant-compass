@@ -11,7 +11,8 @@ export const partnerSignupSchema = z.object({
 export async function signUpPartner(input: z.input<typeof partnerSignupSchema>, origin: string) {
   const data = partnerSignupSchema.parse(input);
   return supabase.auth.signUp({
-    email: data.email, password: data.password,
+    email: data.email,
+    password: data.password,
     options: {
       emailRedirectTo: `${origin}/auth`,
       data: { partner_name: data.partnerName, username: data.username },

@@ -12,7 +12,11 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/lib/**"],
-      exclude: ["src/lib/**/*.d.ts", "src/lib/lovable-error-reporting.ts", "src/lib/error-capture.ts"],
+      exclude: [
+        "src/lib/**/*.d.ts",
+        "src/lib/lovable-error-reporting.ts",
+        "src/lib/error-capture.ts",
+      ],
       reporter: ["text-summary", "json-summary", "lcov"],
       // Ratchet: raise these when coverage improves, never lower them.
       thresholds: { lines: 65, statements: 62, branches: 55, functions: 55 },

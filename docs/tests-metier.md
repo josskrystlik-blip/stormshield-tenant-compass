@@ -13,17 +13,17 @@ Toute fonctionnalité métier nouvelle ou modifiée doit être accompagnée de t
 
 ## Tests exécutables actuels
 
-| Fonctionnalité | Contrôles | Niveau |
-| --- | --- | --- |
-| Inscription partenaire | E-mail, mot de passe, deux noms, refus de nom vide, absence de rôle fourni par le client | Client Auth simulé |
-| Organisations | Partenaire/client, mode mock/live, modules initiaux, invitation admin, audit, validation d'entrée et erreur d'écriture | Validateurs et handlers réels, persistance simulée |
-| Tenants de test | Expiration par défaut et délai personnalisé, absence d'expiration pour un client normal | Handler réel, horloge fixée |
-| Invitations | Refus non-admin, quatre rôles, compte existant, lien de choix du mot de passe et erreur de livraison | Handler réel, Auth/persistance simulés |
-| Clés | Création, rotation, activation, désactivation, clé absente, miroir mock/live, échec SEP | Handler réel, SEP/persistance simulés |
-| KAS / DKE / logs | Enregistrement et audit des trois configurations | Handler réel, persistance simulée |
-| Consommation | Fenêtre de trente jours, filtres tenants, pagination, limite actuelle de 20 000 événements | Requête réelle, réponses simulées |
-| SEP | Variables obligatoires, authentification Basic, contrat JSON et statut d'erreur | Client réel, HTTP simulé |
-| SIEM | JSON, Splunk HEC, CEF, erreurs réseau/HTTP, permissions du test et mémorisation du résultat | Client/handler réels, HTTP/persistance simulés |
+| Fonctionnalité         | Contrôles                                                                                                              | Niveau                                             |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| Inscription partenaire | E-mail, mot de passe, deux noms, refus de nom vide, absence de rôle fourni par le client                               | Client Auth simulé                                 |
+| Organisations          | Partenaire/client, mode mock/live, modules initiaux, invitation admin, audit, validation d'entrée et erreur d'écriture | Validateurs et handlers réels, persistance simulée |
+| Tenants de test        | Expiration par défaut et délai personnalisé, absence d'expiration pour un client normal                                | Handler réel, horloge fixée                        |
+| Invitations            | Refus non-admin, quatre rôles, compte existant, lien de choix du mot de passe et erreur de livraison                   | Handler réel, Auth/persistance simulés             |
+| Clés                   | Création, rotation, activation, désactivation, clé absente, miroir mock/live, échec SEP                                | Handler réel, SEP/persistance simulés              |
+| KAS / DKE / logs       | Enregistrement et audit des trois configurations                                                                       | Handler réel, persistance simulée                  |
+| Consommation           | Fenêtre de trente jours, filtres tenants, pagination, limite actuelle de 20 000 événements                             | Requête réelle, réponses simulées                  |
+| SEP                    | Variables obligatoires, authentification Basic, contrat JSON et statut d'erreur                                        | Client réel, HTTP simulé                           |
+| SIEM                   | JSON, Splunk HEC, CEF, erreurs réseau/HTTP, permissions du test et mémorisation du résultat                            | Client/handler réels, HTTP/persistance simulés     |
 
 Ces tests ne valident pas les RLS, l'authentification du middleware, ni un serveur externe : le harnais de tests exécute les handlers sans la couche de transport TanStack. Ils décrivent le comportement existant et ne remplacent pas une recette réelle. La limite de consommation est celle du code actuel, pas une garantie de reporting exhaustif.
 

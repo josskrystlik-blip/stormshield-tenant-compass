@@ -12,7 +12,10 @@ export const Route = createFileRoute("/reset-password")({
   head: () => ({
     meta: [
       { title: "Définir le mot de passe — SEP Console" },
-      { name: "description", content: "Choisissez votre mot de passe pour accéder à la console SEP." },
+      {
+        name: "description",
+        content: "Choisissez votre mot de passe pour accéder à la console SEP.",
+      },
       { property: "og:title", content: "Définir le mot de passe — SEP Console" },
       { property: "og:description", content: "Activation de compte SEP Console." },
       { property: "og:type", content: "website" },
@@ -29,11 +32,17 @@ function ResetPage() {
   const [busy, setBusy] = useState(false);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (pw.length < 12) { toast.error("12+"); return; }
+    if (pw.length < 12) {
+      toast.error("12+");
+      return;
+    }
     setBusy(true);
     const { error } = await supabase.auth.updateUser({ password: pw });
     setBusy(false);
-    if (error) { toast.error(error.message); return; }
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     toast.success(t("saved"));
     navigate({ to: "/dashboard" });
   }
@@ -42,8 +51,20 @@ function ResetPage() {
       <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border bg-card p-8">
         <Logo />
         <h1 className="text-xl font-semibold">{t("setPassword")}</h1>
-        <div className="space-y-1.5"><Label htmlFor="pw">{t("newPassword")} (min. 12)</Label><Input id="pw" type="password" minLength={12} required value={pw} onChange={(e) => setPw(e.target.value)} /></div>
-        <Button className="w-full" disabled={busy}>{t("save")}</Button>
+        <div className="space-y-1.5">
+          <Label htmlFor="pw">{t("newPassword")} (min. 12)</Label>
+          <Input
+            id="pw"
+            type="password"
+            minLength={12}
+            required
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+          />
+        </div>
+        <Button className="w-full" disabled={busy}>
+          {t("save")}
+        </Button>
       </form>
     </div>
   );

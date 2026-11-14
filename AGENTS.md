@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,9 +28,11 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+
 - Business handler regression tests live in src/test with mocked I/O, and docs/tests-metier.md records the remaining real-integration checks; mocks must not be treated as proof of auth or PostgreSQL RLS enforcement.
 - Keep on-prem instructions in docs/deploiement-on-prem.md with separate public build-time and private runtime templates; this prevents server secrets from entering browser bundles.
 - Tenancy is a tree in `organizations` (platform > partner > customer); access is decided by `has_org_role` over ancestors, so a role on a parent applies to all descendants.

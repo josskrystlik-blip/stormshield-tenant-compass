@@ -1,4 +1,5 @@
 # Roadmap
+
 - [x] Add executable business regression tests and document real-integration coverage gaps — 45 tests pass; GitHub workflow added locally
 - [ ] Complete real business integration tests — requires isolated PostgreSQL/Auth test environment, receiving test email, SEP/SIEM test endpoints; collection endpoint still missing
 - [ ] Establish systematic Git PR delivery and versioned packages/releases — automation not configured yet
