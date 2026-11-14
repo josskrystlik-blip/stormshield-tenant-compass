@@ -1,52 +1,42 @@
-name: Release
+name: release
+# Promotes the product already built by cd.yml for the tagged commit. No rebuild, no retest.
 on:
   push:
-    tags: ['v*']
-  workflow_dispatch:
-    inputs:
-      version:
-        description: 'Version (ex. v0.1.0)'
-        required: true
+    tags: ["v*"]
 permissions:
   contents: write
   packages: write
+  actions: read
 jobs:
-  release:
+  promote:
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     env:
-      VERSION: ${{ github.event.inputs.version || github.ref_name }}
-      # Public build-time values only (repository Variables, not Secrets).
-      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
-      VITE_SUPABASE_PROJECT_ID: ${{ vars.VITE_SUPABASE_PROJECT_ID }}
-      NITRO_PRESET: node-server
+      VERSION: ${{ github.ref_name }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
-      - uses: actions/checkout@v5
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: '1.3.11'
-      - run: bun install --frozen-lockfile
-      - run: bun run test
-      - run: bun run build
-      - name: Check Node entry exists
-        run: test -f .output/server/index.mjs
-      - name: Package archive
+      - name: Find cd run for this commit
         run: |
-          tar czf sep-console-$VERSION.tar.gz .output deploy docs drizzle Dockerfile README.md
+          RUN=$(gh run list -R "$GITHUB_REPOSITORY" --workflow cd.yml --commit "$GITHUB_SHA" --status success --json databaseId -q '.[0].databaseId')
+          if [ -z "$RUN" ]; then echo "::error::No successful cd run for $GITHUB_SHA. Tag a commit that went through main."; exit 1; fi
+          echo "RUN=$RUN" >> "$GITHUB_ENV"
+      - run: gh run download "$RUN" -R "$GITHUB_REPOSITORY" -n "product-$GITHUB_SHA"
+      - name: Rename archive
+        run: |
+          mv sep-console-$GITHUB_SHA.tar.gz sep-console-$VERSION.tar.gz
           sha256sum sep-console-$VERSION.tar.gz > sep-console-$VERSION.tar.gz.sha256
       - uses: docker/login-action@v3
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-      - name: Build and push image
+          {
+            registry: ghcr.io,
+            username: "${{ github.actor }}",
+            password: "${{ secrets.GITHUB_TOKEN }}",
+          }
+      - uses: docker/setup-buildx-action@v3
+      - name: Retag image
         run: |
           IMG=ghcr.io/${GITHUB_REPOSITORY,,}
-          docker build -t $IMG:$VERSION -t $IMG:latest .
-          docker push $IMG:$VERSION && docker push $IMG:latest
-      - name: GitHub release
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release create "$VERSION" sep-console-$VERSION.tar.gz sep-console-$VERSION.tar.gz.sha256 \
+          docker buildx imagetools create -t $IMG:$VERSION -t $IMG:latest $IMG:sha-$GITHUB_SHA
+      - run: |
+          gh release create "$VERSION" -R "$GITHUB_REPOSITORY" sep-console-$VERSION.tar.gz sep-console-$VERSION.tar.gz.sha256 \
             --title "$VERSION" --generate-notes --target "$GITHUB_SHA"

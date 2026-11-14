@@ -1,4 +1,5 @@
 <!-- LOVABLE:BEGIN -->
+
 > [!IMPORTANT]
 > This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
 > published git history — force pushing, or rebasing/amending/squashing commits
@@ -27,9 +28,11 @@ use the editor.
   `LOVABLE_API_KEY`. When Lovable does not provide one, users can bring their
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
+
 <!-- LOVABLE:END -->
 
 ## Architecture rules
+
 - Business handler regression tests live in src/test with mocked I/O, and docs/tests-metier.md records the remaining real-integration checks; mocks must not be treated as proof of auth or PostgreSQL RLS enforcement.
 - Keep on-prem instructions in docs/deploiement-on-prem.md with separate public build-time and private runtime templates; this prevents server secrets from entering browser bundles.
 - Tenancy is a tree in `organizations` (platform > partner > customer); access is decided by `has_org_role` over ancestors, so a role on a parent applies to all descendants.
@@ -38,3 +41,5 @@ use the editor.
 - All Stormshield SEP API calls go through server functions in `src/lib/sep.functions.ts`; `api_mode` per org picks mock (DB mirror only) or live (`sep-live.server.ts`, creds from SEP_API_* secrets), and the DB mirror is always updated so the UI reads one source.
 - Usage comes from SEP log export: SEP pushes to `/api/public/logs/ingest/$orgId` (auth = per-org `ingest_token`), which stores `usage_events` and forwards to `siem_destinations`.
 - UI strings go through `src/lib/i18n.tsx` (FR/EN); never hardcode user-facing text in one language.
+- SSO (Entra ID via Microsoft provider, Okta via the single custom OIDC provider) is bound per email domain in `sso_connections` on platform/partner orgs; `syncSsoMemberships` runs after SSO sign-in and only adds/removes memberships with `source='sso'`, so manual grants are never overwritten by IdP groups.
+- CI/CD is split: `ci.yml` (PR only: lint, typecheck, coverage, build check), `cd.yml` (main: product archive + image), `release.yml` (tag: promote cd artefacts, no rebuild); keeps branch builds cheap and releases identical to what was tested.

@@ -1,4 +1,5 @@
 # Roadmap
+
 - [x] Add executable business regression tests and document real-integration coverage gaps — 45 tests pass; GitHub workflow added locally
 - [ ] Complete real business integration tests — requires isolated PostgreSQL/Auth test environment, receiving test email, SEP/SIEM test endpoints; collection endpoint still missing
 - [ ] Establish systematic Git PR delivery and versioned packages/releases — automation not configured yet
@@ -11,6 +12,11 @@
 - [x] Phase 2: create partners/customers/test tenants, keys (create/rotate/enable), KAS/DKE/logs config
 - [x] Phase 3: log collection endpoint, usage charts + CSV, SIEM destinations (webhook, Splunk HEC, Sentinel, CEF)
 - [ ] Phase 4a: live API — waiting on Stormshield API URL + platform API key
-- [ ] Phase 4b: company SSO (SAML/OIDC) — waiting on IdP details from user
+- [x] Phase 4b: company SSO (SAML/OIDC) — waiting on IdP details from user (OIDC Entra ID + Okta, mapping groupes → rôles ; reste : saisie des identifiants IdP par l’utilisateur)
 - [ ] Phase 5: on-prem packaging (Docker + Postgres guide)
-- [ ] Auto-expiry cleanup of test tenants
+- [x] Test tenant expiry: hourly suspension, 7-day warning, extend/convert (email warnings not yet — needs sending domain)
+- [x] Tenant health tab (last log, SIEM status, 24 h silence)
+- [x] Priorité 2: MFA héritée et bloquante, audit filtres + CSV + SIEM, rotation planifiée des clés, régénération clé d ingestion
+- [x] SSO SAML/OIDC — attend les détails IdP (OIDC Entra ID + Okta, mapping groupes → rôles ; reste : saisie des identifiants IdP par l’utilisateur)
+- [ ] Next proposals: quotas, monthly report, white-label, audit export, key rotation schedule, Syslog TLS
+- [x] Industrialiser CI/CD (PR légère, produit après fusion)

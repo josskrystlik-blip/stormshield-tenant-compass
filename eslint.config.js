@@ -34,6 +34,15 @@ export default tseslint.config(
       ],
       "react-refresh/only-export-components": ["warn", { allowConstantExport: true }],
       "@typescript-eslint/no-unused-vars": "off",
+      // Supabase rows and SEP payloads are loosely typed; keep `any` visible but non-blocking in app code.
+      "@typescript-eslint/no-explicit-any": "warn",
+    },
+  },
+  {
+    files: ["src/test/**/*.ts"],
+    rules: {
+      // Test mocks intentionally use `any` to simulate Supabase/SEP I/O.
+      "@typescript-eslint/no-explicit-any": "off",
     },
   },
   eslintPluginPrettier,

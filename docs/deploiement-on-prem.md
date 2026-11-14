@@ -41,11 +41,11 @@ Ces scripts supposent le backend compatible déjà initialisé. Conserver un reg
 
 Copier `.env.example` vers `.env.production.local` sur la machine de compilation uniquement.
 
-| Variable | Valeur |
-| --- | --- |
-| `VITE_SUPABASE_URL` | URL HTTPS de l'API du backend local accessible au navigateur, pas une chaîne PostgreSQL. |
+| Variable                        | Valeur                                                                                                                                        |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_SUPABASE_URL`             | URL HTTPS de l'API du backend local accessible au navigateur, pas une chaîne PostgreSQL.                                                      |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Clé publique de cette même installation. La protection des données repose sur l'identité et les RLS, pas sur la confidentialité de cette clé. |
-| `VITE_SUPABASE_PROJECT_ID` | Facultatif : non lu par le code applicatif actuel. |
+| `VITE_SUPABASE_PROJECT_ID`      | Facultatif : non lu par le code applicatif actuel.                                                                                            |
 
 **Tout `VITE_` est incorporé au navigateur : aucun secret sous ce préfixe.** Une modification exige une nouvelle compilation et livraison, pas seulement un redémarrage. Utiliser une machine de compilation isolée contenant uniquement les valeurs publiques ; ne pas y charger la clé privilégiée ou les clés SEP.
 
@@ -55,15 +55,15 @@ Vérifier qu'un ancien `.env` ou l'environnement CI ne fournit pas les valeurs d
 
 Copier `deploy/runtime.env.example` vers `/etc/sep-console/runtime.env`, hors du dépôt et de `.output/public`, puis renseigner :
 
-| Variable | Usage |
-| --- | --- |
-| `NODE_ENV` | `production`. |
-| `NITRO_HOST` / `NITRO_PORT` | `127.0.0.1` / `3000`, avec proxy sur le même hôte. |
-| `SUPABASE_URL` | Obligatoire : API accessible au serveur, correspondant au même backend que l'URL publique. Une adresse privée est possible. |
-| `SUPABASE_PUBLISHABLE_KEY` | Obligatoire : même clé publique que celle de compilation. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Clé privilégiée délivrée par votre backend auto-hébergé, nécessaire notamment aux invitations ; contourne les RLS, donc serveur uniquement. |
-| `SEP_API_URL` | Mode live uniquement : URL de base HTTPS de SEP, sans les chemins d'opération. |
-| `SEP_API_KEY_NAME` / `SEP_API_KEY_VALUE` | Mode live uniquement : identifiant et valeur de clé ; le client actuel utilise l'authentification Basic. |
+| Variable                                 | Usage                                                                                                                                       |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                               | `production`.                                                                                                                               |
+| `NITRO_HOST` / `NITRO_PORT`              | `127.0.0.1` / `3000`, avec proxy sur le même hôte.                                                                                          |
+| `SUPABASE_URL`                           | Obligatoire : API accessible au serveur, correspondant au même backend que l'URL publique. Une adresse privée est possible.                 |
+| `SUPABASE_PUBLISHABLE_KEY`               | Obligatoire : même clé publique que celle de compilation.                                                                                   |
+| `SUPABASE_SERVICE_ROLE_KEY`              | Clé privilégiée délivrée par votre backend auto-hébergé, nécessaire notamment aux invitations ; contourne les RLS, donc serveur uniquement. |
+| `SEP_API_URL`                            | Mode live uniquement : URL de base HTTPS de SEP, sans les chemins d'opération.                                                              |
+| `SEP_API_KEY_NAME` / `SEP_API_KEY_VALUE` | Mode live uniquement : identifiant et valeur de clé ; le client actuel utilise l'authentification Basic.                                    |
 
 Ne pas inventer de clé privilégiée, utiliser une clé publique à sa place ou partager une clé entre installations. Le mode mock/live est un réglage par organisation, pas une variable globale `API_MODE`. Les jetons de collecte sont également propres aux organisations. `LOVABLE_CRON_SECRET*` n'est pas nécessaire au démarrage actuel ; le nettoyage automatique des tenants de test n'est pas livré.
 
@@ -205,13 +205,13 @@ Un démarrage réussi ne remplace pas cette recette. Cette intervention document
 
 Livrer des artefacts versionnés immuables. Sauvegarder avant migration et préparer le retour arrière : revenir à l'ancien code n'annule pas la migration. Redémarrer après modification d'un secret serveur ; recompiler après modification d'une variable `VITE_`. Révoquer les anciennes clés après validation du remplacement.
 
-| Symptôme | Contrôle |
-| --- | --- |
-| `.env` absent dans Git | Normal : renseigner les modèles localement, ne pas publier le vrai fichier. |
-| Entrée Node absente | Compiler hors Lovable avec le preset Node, pas une sortie Cloudflare. |
+| Symptôme                               | Contrôle                                                                                                    |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `.env` absent dans Git                 | Normal : renseigner les modèles localement, ne pas publier le vrai fichier.                                 |
+| Entrée Node absente                    | Compiler hors Lovable avec le preset Node, pas une sortie Cloudflare.                                       |
 | Page publique OK mais actions refusées | Variables serveur, cohérence URL/clé, transmission de `Authorization`, session et rôles. Conserver les RLS. |
-| E-mail absent ou retour erroné | SMTP, URL du site et liste exacte des URL de retour du backend local. |
-| Échec SEP live | Trois variables, droits, réseau et certificat ; ne pas afficher clé ou réponse complète. |
-| Collecte 404 | Point d'entrée manquant : livraison et recette nécessaires, pas un contournement au proxy. |
+| E-mail absent ou retour erroné         | SMTP, URL du site et liste exacte des URL de retour du backend local.                                       |
+| Échec SEP live                         | Trois variables, droits, réseau et certificat ; ne pas afficher clé ou réponse complète.                    |
+| Collecte 404                           | Point d'entrée manquant : livraison et recette nécessaires, pas un contournement au proxy.                  |
 
 Surveiller disponibilité Auth/API, erreurs, espace disque et certificats. Définir une rétention, des sauvegardes chiffrées et des exercices de restauration. Maintenir runtimes et dépendances.

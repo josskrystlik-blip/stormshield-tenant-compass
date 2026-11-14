@@ -1,5 +1,8 @@
 // Live client for the Stormshield SEP (cse) API. Server-only.
-export async function sepFetch<T = unknown>(path: string, init: { method?: string; body?: unknown; } = {}): Promise<T> {
+export async function sepFetch<T = unknown>(
+  path: string,
+  init: { method?: string; body?: unknown } = {},
+): Promise<T> {
   const base = process.env["SEP_API_URL"];
   const name = process.env["SEP_API_KEY_NAME"];
   const value = process.env["SEP_API_KEY_VALUE"];
