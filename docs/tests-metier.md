@@ -7,7 +7,7 @@ bun install --frozen-lockfile
 bun run test
 ```
 
-Le workflow `.github/workflows/business-tests.yml` exécute les tests sur les PR et les changements de `main` une fois livré au dépôt GitHub. Il ne crée pas les PR ni les releases. Configurer ce contrôle comme obligatoire dans les protections de branche ; cette configuration distante n'est pas effectuée ici.
+Le workflow `.github/workflows/ci.yml` exécute les tests et la couverture sur les PR (voir docs/ci-cd.md) une fois livré au dépôt GitHub. Il ne crée pas les PR ni les releases. Configurer ce contrôle comme obligatoire dans les protections de branche ; cette configuration distante n'est pas effectuée ici.
 
 Toute fonctionnalité métier nouvelle ou modifiée doit être accompagnée de tests dès son introduction : succès, erreurs, permissions et effets attendus. Ne pas utiliser des tests de texte, de style ou des snapshots pour prouver une règle métier.
 

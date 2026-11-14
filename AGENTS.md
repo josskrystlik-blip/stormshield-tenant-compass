@@ -38,3 +38,5 @@ use the editor.
 - All Stormshield SEP API calls go through server functions in `src/lib/sep.functions.ts`; `api_mode` per org picks mock (DB mirror only) or live (`sep-live.server.ts`, creds from SEP_API_* secrets), and the DB mirror is always updated so the UI reads one source.
 - Usage comes from SEP log export: SEP pushes to `/api/public/logs/ingest/$orgId` (auth = per-org `ingest_token`), which stores `usage_events` and forwards to `siem_destinations`.
 - UI strings go through `src/lib/i18n.tsx` (FR/EN); never hardcode user-facing text in one language.
+- SSO (Entra ID via Microsoft provider, Okta via the single custom OIDC provider) is bound per email domain in `sso_connections` on platform/partner orgs; `syncSsoMemberships` runs after SSO sign-in and only adds/removes memberships with `source='sso'`, so manual grants are never overwritten by IdP groups.
+- CI/CD is split: `ci.yml` (PR only: lint, typecheck, coverage, build check), `cd.yml` (main: product archive + image), `release.yml` (tag: promote cd artefacts, no rebuild); keeps branch builds cheap and releases identical to what was tested.

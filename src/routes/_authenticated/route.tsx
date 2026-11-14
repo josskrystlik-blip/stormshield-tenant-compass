@@ -8,6 +8,8 @@ import { useT } from "@/lib/i18n";
 import { meQuery, orgsQuery } from "@/lib/queries";
 import { LayoutDashboard, Settings, LogOut, Building2 } from "lucide-react";
 import { MfaChallenge } from "@/components/MfaChallenge";
+import { mfaRequiredFor } from "@/lib/security-rules";
+import { useLocation } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -24,6 +26,7 @@ function Shell() {
   const navigate = useNavigate();
   const { data: me } = useQuery(meQuery);
   const { data: orgs } = useQuery(orgsQuery);
+  const location = useLocation();
   const [aal, setAal] = useState<"ok" | "challenge" | "loading">("loading");
 
   useEffect(() => {
@@ -41,8 +44,9 @@ function Shell() {
   if (aal === "loading") return null;
   if (aal === "challenge") return <MfaChallenge onDone={() => setAal("ok")} />;
 
-  const memberOrgIds = new Set(me?.memberships.map((m) => m.org_id));
-  const mfaRequired = orgs?.some((o) => memberOrgIds.has(o.id) && o.mfa_required);
+  const mfaRequired = mfaRequiredFor(me?.memberships.map((m) => m.org_id) ?? [], orgs ?? []);
+  const mfaMissing = mfaRequired && me?.user.factors?.filter((f) => f.status === "verified").length === 0;
+  const blocked = mfaMissing && location.pathname !== "/settings";
 
   const nav = "flex items-center gap-2 rounded px-3 py-2 text-sm hover:bg-sidebar-accent hover:text-sidebar-accent-foreground";
   return (
@@ -67,10 +71,10 @@ function Shell() {
         </div>
       </aside>
       <main className="min-w-0 flex-1">
-        {mfaRequired && me?.user.factors?.filter((f) => f.status === "verified").length === 0 && (
-          <div className="bg-warning/20 px-6 py-2 text-sm">{t("mfaRequired")} — <Link to="/settings" className="font-medium underline">{t("mfaEnable")}</Link></div>
+        {mfaMissing && (
+          <div className="bg-warning/20 px-6 py-2 text-sm">{t("mfaMandatory")} — <Link to="/settings" className="font-medium underline">{t("mfaEnable")}</Link></div>
         )}
-        <div className="mx-auto max-w-6xl p-6 md:p-10"><Outlet /></div>
+        <div className="mx-auto max-w-6xl p-6 md:p-10">{blocked ? <p className="py-10 text-center text-sm text-muted-foreground">{t("mfaBlocked")}</p> : <Outlet />}</div>
       </main>
     </div>
   );

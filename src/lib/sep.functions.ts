@@ -119,7 +119,7 @@ export const updateKey = createServerFn({ method: "POST" })
       else await sepFetch(`/api/v1/${sep}/admin/${key.module}/keys/${key.id}`, { method: "PATCH", body: { status: data.action === "enable" ? "active" : "disabled" } });
     }
     const patch = data.action === "rotate"
-      ? { version_count: key.version_count + 1, updated_at: new Date().toISOString() }
+      ? { version_count: key.version_count + 1, updated_at: new Date().toISOString(), rotated_at: new Date().toISOString() }
       : { status: data.action === "enable" ? "active" : "disabled", updated_at: new Date().toISOString() };
     const { error: e2 } = await context.supabase.from("sep_keys").update(patch).eq("id", key.id);
     if (e2) throw new Error(e2.message);
@@ -155,4 +155,60 @@ export const testSiemDestination = createServerFn({ method: "POST" })
     const status = await forwardToSiem(dest, [{ operation: "test", outcome: "success", occurred_at: new Date().toISOString(), org_id: dest.org_id }]);
     await context.supabase.from("siem_destinations").update({ last_status: status, last_sent_at: new Date().toISOString() }).eq("id", dest.id);
     return { status };
+  });
+
+export const manageTestTenant = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orgId: string; action: "extend" | "convert" }) => {
+    if (d.action !== "extend" && d.action !== "convert") throw new Error("Invalid action");
+    return d;
+  })
+  .handler(async ({ data, context }) => {
+    const { data: ok } = await context.supabase.rpc("is_org_admin", { _user: context.userId, _org: data.orgId });
+    if (!ok) throw new Error("Forbidden");
+    const { data: org, error } = await context.supabase.from("organizations").select("id, is_test, expires_at, parent_id").eq("id", data.orgId).single();
+    if (error || !org) throw new Error("Not found");
+    if (!org.is_test) throw new Error("Not a test tenant");
+    const { extendedExpiry } = await import("./tenant-lifecycle");
+    const patch = data.action === "extend"
+      ? { expires_at: extendedExpiry(org.expires_at), status: "active" }
+      : { is_test: false, expires_at: null, status: "active" };
+    const { error: e2 } = await context.supabase.from("organizations").update(patch).eq("id", org.id);
+    if (e2) throw new Error(e2.message);
+    await audit(context.supabase, org.parent_id ?? org.id, context.userId, context.claims.email as string, `org.${data.action}`, { id: org.id, ...patch });
+    return patch;
+  });
+
+export const setKeyRotation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orgId: string; keyId: string; days: number | null }) => {
+    if (d.days !== null && (!Number.isInteger(d.days) || d.days < 7 || d.days > 730)) throw new Error("Invalid rotation period");
+    return d;
+  })
+  .handler(async ({ data, context }) => {
+    await assertCanManage(context.supabase, context.userId, data.orgId);
+    const { error } = await context.supabase.from("sep_keys").update({ rotation_days: data.days }).eq("id", data.keyId).eq("org_id", data.orgId);
+    if (error) throw new Error(error.message);
+    await audit(context.supabase, data.orgId, context.userId, context.claims.email as string, "key.rotation_policy", { key: data.keyId, days: data.days });
+    return { ok: true };
+  });
+
+export const exportAuditToSiem = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: { orgId: string; sinceDays: number }) => {
+    if (!Number.isInteger(d.sinceDays) || d.sinceDays < 1 || d.sinceDays > 365) throw new Error("Invalid period");
+    return d;
+  })
+  .handler(async ({ data, context }) => {
+    const { data: ok } = await context.supabase.rpc("is_org_admin", { _user: context.userId, _org: data.orgId });
+    if (!ok) throw new Error("Forbidden");
+    const since = new Date(Date.now() - data.sinceDays * 86400000).toISOString();
+    const { data: rows } = await context.supabase.from("audit_log").select("created_at, actor_email, action, details").eq("org_id", data.orgId).gte("created_at", since).limit(5000);
+    const { data: dests } = await context.supabase.from("siem_destinations").select("*").eq("org_id", data.orgId).eq("enabled", true);
+    if (!dests?.length) throw new Error("No SIEM destination");
+    const { forwardToSiem } = await import("./siem.server");
+    const events = (rows ?? []).map((r: any) => ({ operation: `audit.${r.action}`, outcome: "success", occurred_at: r.created_at, org_id: data.orgId, actor: r.actor_email, details: r.details }));
+    const results = await Promise.all(dests.map((d: any) => forwardToSiem(d, events)));
+    await audit(context.supabase, data.orgId, context.userId, context.claims.email as string, "audit.export_siem", { count: events.length, results });
+    return { sent: events.length, results };
   });

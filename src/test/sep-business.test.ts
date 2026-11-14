@@ -18,7 +18,7 @@ vi.mock("@/integrations/supabase/client.server", () => ({ supabaseAdmin: state.a
 vi.mock("@/lib/sep-live.server", () => ({ sepFetch: state.sepFetch }));
 vi.mock("@/lib/siem.server", () => ({ forwardToSiem: state.forward }));
 
-import { createOrganization, inviteUser, createKey, updateKey, saveModuleConfig, testSiemDestination } from "@/lib/sep.functions";
+import { createOrganization, inviteUser, createKey, updateKey, saveModuleConfig, testSiemDestination, manageTestTenant, setKeyRotation, exportAuditToSiem } from "@/lib/sep.functions";
 
 function table(result: any = { data: null, error: null }) {
   const q: any = { then: (resolve: any, reject: any) => Promise.resolve(result).then(resolve, reject) };
@@ -173,5 +173,35 @@ describe("SIEM connection checks", () => {
     expect(await testSiemDestination({ data: { destId: "dest" } })).toEqual({ status });
     expect(state.forward).toHaveBeenCalledWith(expect.objectContaining({ id: "dest" }), [expect.objectContaining({ org_id: "org", operation: "test", outcome: "success" })]);
     expect(tables.siem_destinations.update).toHaveBeenCalledWith(expect.objectContaining({ last_status: status }));
+  });
+});
+describe("Test tenant lifecycle (mocked persistence)", () => {
+  it("converts a test tenant to production", async () => {
+    tables.organizations = table({ data: { id: "org", is_test: true, expires_at: "2026-11-01T00:00:00Z", parent_id: "parent" }, error: null });
+    expect(await manageTestTenant({ data: { orgId: "org", action: "convert" } })).toEqual({ is_test: false, expires_at: null, status: "active" });
+    expect(tables.audit_log.insert).toHaveBeenCalledWith(expect.objectContaining({ org_id: "parent", action: "org.convert" }));
+  });
+  it("refuses non-admins", async () => {
+    state.context.supabase.rpc.mockResolvedValue({ data: false });
+    await expect(manageTestTenant({ data: { orgId: "org", action: "extend" } })).rejects.toThrow("Forbidden");
+  });
+  it("refuses production tenants", async () => {
+    tables.organizations = table({ data: { id: "org", is_test: false, expires_at: null, parent_id: "parent" }, error: null });
+    await expect(manageTestTenant({ data: { orgId: "org", action: "extend" } })).rejects.toThrow("Not a test tenant");
+  });
+});
+
+describe("Key rotation policy and audit export (mocked persistence)", () => {
+  it("rejects rotation periods outside 7–730 days", async () => {
+    await expect(setKeyRotation({ data: { orgId: "org", keyId: "key", days: 3 } })).rejects.toThrow("Invalid rotation period");
+  });
+  it("saves a 90-day rotation policy and audits it", async () => {
+    await setKeyRotation({ data: { orgId: "org", keyId: "key", days: 90 } });
+    expect(tables.sep_keys.update).toHaveBeenCalledWith({ rotation_days: 90 });
+    expect(tables.audit_log.insert).toHaveBeenCalledWith(expect.objectContaining({ action: "key.rotation_policy" }));
+  });
+  it("refuses audit export for non-admins", async () => {
+    state.context.supabase.rpc.mockResolvedValue({ data: false });
+    await expect(exportAuditToSiem({ data: { orgId: "org", sinceDays: 30 } })).rejects.toThrow("Forbidden");
   });
 });

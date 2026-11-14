@@ -29,6 +29,27 @@
       "when": 1794587194674,
       "tag": "0003_harden_demo_readonly",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794604642454,
+      "tag": "0004_test_tenant_expiry",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1794604818313,
+      "tag": "0005_priority2_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1794606467125,
+      "tag": "0006_sso_connections",
+      "breakpoints": true
     }
   ]
 }

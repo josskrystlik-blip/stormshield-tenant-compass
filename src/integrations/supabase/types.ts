@@ -97,6 +97,7 @@ export type Database = {
           id: string
           org_id: string
           role: Database["public"]["Enums"]["org_role"]
+          source: string
           user_id: string
         }
         Insert: {
@@ -105,6 +106,7 @@ export type Database = {
           id?: string
           org_id: string
           role?: Database["public"]["Enums"]["org_role"]
+          source?: string
           user_id: string
         }
         Update: {
@@ -113,6 +115,7 @@ export type Database = {
           id?: string
           org_id?: string
           role?: Database["public"]["Enums"]["org_role"]
+          source?: string
           user_id?: string
         }
         Relationships: [
@@ -254,6 +257,8 @@ export type Database = {
           key_length: number | null
           module: string
           org_id: string
+          rotated_at: string | null
+          rotation_days: number | null
           status: string
           updated_at: string
           usages: string[]
@@ -267,6 +272,8 @@ export type Database = {
           key_length?: number | null
           module: string
           org_id: string
+          rotated_at?: string | null
+          rotation_days?: number | null
           status?: string
           updated_at?: string
           usages?: string[]
@@ -280,6 +287,8 @@ export type Database = {
           key_length?: number | null
           module?: string
           org_id?: string
+          rotated_at?: string | null
+          rotation_days?: number | null
           status?: string
           updated_at?: string
           usages?: string[]
@@ -342,6 +351,83 @@ export type Database = {
           },
         ]
       }
+      sso_connections: {
+        Row: {
+          created_at: string
+          email_domain: string
+          enabled: boolean
+          id: string
+          org_id: string
+          provider: string
+        }
+        Insert: {
+          created_at?: string
+          email_domain: string
+          enabled?: boolean
+          id?: string
+          org_id: string
+          provider: string
+        }
+        Update: {
+          created_at?: string
+          email_domain?: string
+          enabled?: boolean
+          id?: string
+          org_id?: string
+          provider?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sso_connections_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sso_group_mappings: {
+        Row: {
+          connection_id: string
+          created_at: string
+          group_name: string
+          id: string
+          role: Database["public"]["Enums"]["org_role"]
+          target_org_id: string
+        }
+        Insert: {
+          connection_id: string
+          created_at?: string
+          group_name: string
+          id?: string
+          role: Database["public"]["Enums"]["org_role"]
+          target_org_id: string
+        }
+        Update: {
+          connection_id?: string
+          created_at?: string
+          group_name?: string
+          id?: string
+          role?: Database["public"]["Enums"]["org_role"]
+          target_org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sso_group_mappings_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "sso_connections"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sso_group_mappings_target_org_id_fkey"
+            columns: ["target_org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       usage_events: {
         Row: {
           id: number
@@ -393,6 +479,7 @@ export type Database = {
         Returns: boolean
       }
       can_view_org: { Args: { _org: string; _user: string }; Returns: boolean }
+      expire_test_tenants: { Args: never; Returns: number }
       get_ingest_token: { Args: { _org: string }; Returns: string }
       has_org_role: {
         Args: {
@@ -409,6 +496,7 @@ export type Database = {
           id: string
         }[]
       }
+      rotate_ingest_token: { Args: { _org: string }; Returns: string }
     }
     Enums: {
       api_mode: "mock" | "live"

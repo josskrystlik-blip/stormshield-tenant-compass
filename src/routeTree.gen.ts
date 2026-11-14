@@ -16,7 +16,7 @@ import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated/dashboard'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedOrgsOrgIdRouteImport } from './routes/_authenticated/orgs.$orgId'
-import { Route as ApiPublicLogsIngestOrgIdRouteImport } from './routes/api/public/logs/ingest.$orgId'
+import { Route as ApiPublicJobsRotateKeysRouteImport } from './routes/api/public/jobs/rotate-keys'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -52,12 +52,11 @@ const AuthenticatedOrgsOrgIdRoute = AuthenticatedOrgsOrgIdRouteImport.update({
   path: '/orgs/$orgId',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
-const ApiPublicLogsIngestOrgIdRoute =
-  ApiPublicLogsIngestOrgIdRouteImport.update({
-    id: '/api/public/logs/ingest/$orgId',
-    path: '/api/public/logs/ingest/$orgId',
-    getParentRoute: () => rootRouteImport,
-  } as any)
+const ApiPublicJobsRotateKeysRoute = ApiPublicJobsRotateKeysRouteImport.update({
+  id: '/api/public/jobs/rotate-keys',
+  path: '/api/public/jobs/rotate-keys',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -66,7 +65,7 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/orgs/$orgId': typeof AuthenticatedOrgsOrgIdRoute
-  '/api/public/logs/ingest/$orgId': typeof ApiPublicLogsIngestOrgIdRoute
+  '/api/public/jobs/rotate-keys': typeof ApiPublicJobsRotateKeysRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -75,7 +74,7 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AuthenticatedDashboardRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/orgs/$orgId': typeof AuthenticatedOrgsOrgIdRoute
-  '/api/public/logs/ingest/$orgId': typeof ApiPublicLogsIngestOrgIdRoute
+  '/api/public/jobs/rotate-keys': typeof ApiPublicJobsRotateKeysRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -86,7 +85,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/orgs/$orgId': typeof AuthenticatedOrgsOrgIdRoute
-  '/api/public/logs/ingest/$orgId': typeof ApiPublicLogsIngestOrgIdRoute
+  '/api/public/jobs/rotate-keys': typeof ApiPublicJobsRotateKeysRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -97,7 +96,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/settings'
     | '/orgs/$orgId'
-    | '/api/public/logs/ingest/$orgId'
+    | '/api/public/jobs/rotate-keys'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -106,7 +105,7 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/settings'
     | '/orgs/$orgId'
-    | '/api/public/logs/ingest/$orgId'
+    | '/api/public/jobs/rotate-keys'
   id:
     | '__root__'
     | '/'
@@ -116,7 +115,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard'
     | '/_authenticated/settings'
     | '/_authenticated/orgs/$orgId'
-    | '/api/public/logs/ingest/$orgId'
+    | '/api/public/jobs/rotate-keys'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -124,7 +123,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
-  ApiPublicLogsIngestOrgIdRoute: typeof ApiPublicLogsIngestOrgIdRoute
+  ApiPublicJobsRotateKeysRoute: typeof ApiPublicJobsRotateKeysRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -178,11 +177,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedOrgsOrgIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/api/public/logs/ingest/$orgId': {
-      id: '/api/public/logs/ingest/$orgId'
-      path: '/api/public/logs/ingest/$orgId'
-      fullPath: '/api/public/logs/ingest/$orgId'
-      preLoaderRoute: typeof ApiPublicLogsIngestOrgIdRouteImport
+    '/api/public/jobs/rotate-keys': {
+      id: '/api/public/jobs/rotate-keys'
+      path: '/api/public/jobs/rotate-keys'
+      fullPath: '/api/public/jobs/rotate-keys'
+      preLoaderRoute: typeof ApiPublicJobsRotateKeysRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -208,7 +207,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
-  ApiPublicLogsIngestOrgIdRoute: ApiPublicLogsIngestOrgIdRoute,
+  ApiPublicJobsRotateKeysRoute: ApiPublicJobsRotateKeysRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

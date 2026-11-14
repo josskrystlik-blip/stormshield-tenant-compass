@@ -12,8 +12,9 @@ export const Route = createFileRoute("/api/public/logs/ingest/$orgId")({
         if (auth.startsWith("Bearer ")) token = auth.slice(7);
         else if (auth.startsWith("Basic ")) { try { token = atob(auth.slice(6)).split(":").slice(1).join(":"); } catch { /* ignore */ } }
         if (!/^[0-9a-f-]{36}$/.test(params.orgId) || !token) return new Response("Unauthorized", { status: 401 });
-        const { data: org } = await supabaseAdmin.from("organizations").select("id, ingest_token").eq("id", params.orgId).maybeSingle();
+        const { data: org } = await supabaseAdmin.from("organizations").select("id, ingest_token, status").eq("id", params.orgId).maybeSingle();
         if (!org || org.ingest_token !== token) return new Response("Unauthorized", { status: 401 });
+        if (org.status === "suspended") return new Response("Tenant suspended", { status: 403 });
 
         let payload: unknown;
         try { payload = await request.json(); } catch { return new Response("Bad JSON", { status: 400 }); }
