@@ -34,7 +34,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: '1.3.11' }
       - uses: actions/cache@v4
-        with: { path: ~/.bun/install/cache, key: bun-${{ hashFiles('bun.lock') }} }
+        with: { path: ~/.bun/install/cache, key: "bun-${{ hashFiles('bun.lock') }}" }
       - run: bun install --frozen-lockfile
       - run: bun run lint
   typecheck:
@@ -47,7 +47,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: '1.3.11' }
       - uses: actions/cache@v4
-        with: { path: ~/.bun/install/cache, key: bun-${{ hashFiles('bun.lock') }} }
+        with: { path: ~/.bun/install/cache, key: "bun-${{ hashFiles('bun.lock') }}" }
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
   test:
@@ -60,7 +60,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: '1.3.11' }
       - uses: actions/cache@v4
-        with: { path: ~/.bun/install/cache, key: bun-${{ hashFiles('bun.lock') }} }
+        with: { path: ~/.bun/install/cache, key: "bun-${{ hashFiles('bun.lock') }}" }
       - run: bun install --frozen-lockfile
       - run: bun run test:coverage
       - name: Coverage summary
@@ -82,7 +82,7 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: '1.3.11' }
       - uses: actions/cache@v4
-        with: { path: ~/.bun/install/cache, key: bun-${{ hashFiles('bun.lock') }} }
+        with: { path: ~/.bun/install/cache, key: "bun-${{ hashFiles('bun.lock') }}" }
       - run: bun install --frozen-lockfile
       - run: bun run build
   # Single required status for branch protection; passes when jobs were skipped (docs-only PR).
