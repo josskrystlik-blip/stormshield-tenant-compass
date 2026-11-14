@@ -1,61 +1,118 @@
 import { useQuery } from "@tanstack/react-query";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
 import { usageQuery } from "@/lib/queries";
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { summarizeUsage, usageToCsv } from "@/lib/log-statistics";
 
 export function UsagePanel({ orgIds, compact = false }: { orgIds: string[]; compact?: boolean }) {
   const { t } = useT();
-  const { data = [] } = useQuery({ ...usageQuery(orgIds), enabled: orgIds.length > 0 });
-  const { daily, byOp, failures } = useMemo(() => {
-    const d = new Map<string, number>();
-    const o = new Map<string, number>();
-    let f = 0;
+  const [day, setDay] = useState(new Date().toISOString().slice(0, 10));
+  const [history, setHistory] = useState(compact);
+  const {
+    data = [],
+    error,
+    isPending,
+  } = useQuery({ ...usageQuery(orgIds, history ? undefined : day), enabled: orgIds.length > 0 });
+  const summary = useMemo(() => summarizeUsage(data), [data]);
+  const daily = useMemo(() => {
+    const days = new Map<string, number>();
     for (let i = 29; i >= 0; i--)
-      d.set(new Date(Date.now() - i * 86400000).toISOString().slice(5, 10), 0);
-    for (const e of data) {
-      const k = e.occurred_at.slice(5, 10);
-      d.set(k, (d.get(k) ?? 0) + 1);
-      o.set(e.operation, (o.get(e.operation) ?? 0) + 1);
-      if (e.outcome === "failure") f++;
-    }
-    return {
-      daily: [...d].map(([day, n]) => ({ day, n })),
-      byOp: [...o].sort((a, b) => b[1] - a[1]),
-      failures: f,
-    };
+      days.set(new Date(Date.now() - i * 86400000).toISOString().slice(0, 10), 0);
+    for (const row of data)
+      if (row.metric === "operations") {
+        const date = row.bucket.slice(0, 10);
+        days.set(date, (days.get(date) ?? 0) + Number(row.count));
+      }
+    return [...days].map(([date, operations]) => ({ hour: date.slice(5), operations }));
   }, [data]);
 
   function exportCsv() {
-    const rows = [
-      "org_id,operation,module,outcome,occurred_at",
-      ...data.map((e) =>
-        [e.org_id, e.operation, e.module ?? "", e.outcome, e.occurred_at].join(","),
-      ),
-    ];
+    const csv = usageToCsv(data);
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([rows.join("\n")], { type: "text/csv" }));
-    a.download = "consommation.csv";
+    a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+    a.download = `statistics-${history ? "30-days" : day}.csv`;
     a.click();
+    URL.revokeObjectURL(a.href);
   }
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Stat label={t("totalOps")} value={data.length.toLocaleString()} sub={t("last30")} />
+      {!compact && (
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="flex gap-1" role="group" aria-label={t("period")}>
+            <Button variant={history ? "outline" : "default"} onClick={() => setHistory(false)}>
+              {t("oneDay")}
+            </Button>
+            <Button variant={history ? "default" : "outline"} onClick={() => setHistory(true)}>
+              {t("last30")}
+            </Button>
+          </div>
+          {!history && (
+            <div className="space-y-1">
+              <Label htmlFor="usage-day">{t("date")} · UTC</Label>
+              <Input
+                id="usage-day"
+                type="date"
+                className="w-44"
+                value={day}
+                max={new Date().toISOString().slice(0, 10)}
+                onChange={(e) => {
+                  if (/^\d{4}-\d{2}-\d{2}$/.test(e.target.value)) setDay(e.target.value);
+                }}
+              />
+            </div>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-destructive">
+          {t("statsUnavailable")}
+        </p>
+      )}
+      {isPending && orgIds.length > 0 && (
+        <p className="text-muted-foreground">{t("statsLoading")}</p>
+      )}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <Stat
+          label={t("receivedLogs")}
+          value={summary.logs.toLocaleString()}
+          sub={history ? t("last30") : `${day} · UTC`}
+        />
+        <Stat
+          label={t("totalOps")}
+          value={summary.operations.toLocaleString()}
+          sub={history ? t("last30") : `${day} · UTC`}
+        />
         <Stat
           label={t("failures")}
-          value={failures.toLocaleString()}
-          sub={data.length ? `${((failures / data.length) * 100).toFixed(1)} %` : "—"}
+          value={summary.failures.toLocaleString()}
+          sub={
+            summary.operations
+              ? `${((summary.failures / summary.operations) * 100).toFixed(1)} %`
+              : "—"
+          }
         />
-        <Stat label={t("operations")} value={String(byOp.length)} sub={byOp[0]?.[0] ?? "—"} />
+        <Stat
+          label={t("successes")}
+          value={(summary.operations - summary.failures - summary.unknown).toLocaleString()}
+          sub={`${t("unknownResults")}: ${summary.unknown}`}
+        />
       </div>
-      <div className="rounded-lg border bg-card p-4">
+      {summary.legacy > 0 && (
+        <p className="text-sm text-muted-foreground">
+          {t("legacyStats")}: {summary.legacy.toLocaleString()}
+        </p>
+      )}
+      <div>
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-medium">
-            {t("operations")} · {t("last30")}
+            {history ? t("operations") : t("hourlyActivity")} ·{" "}
+            {history ? t("last30") : `${day} · UTC`}
           </h3>
           {!compact && (
             <Button size="sm" variant="outline" onClick={exportCsv}>
@@ -66,34 +123,48 @@ export function UsagePanel({ orgIds, compact = false }: { orgIds: string[]; comp
         </div>
         <div className="h-56">
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={daily}>
+            <BarChart data={history ? daily : summary.hours}>
               <CartesianGrid vertical={false} stroke="var(--border)" />
-              <XAxis dataKey="day" fontSize={11} stroke="var(--muted-foreground)" />
+              <XAxis dataKey="hour" fontSize={11} stroke="var(--muted-foreground)" />
               <YAxis fontSize={11} stroke="var(--muted-foreground)" width={40} />
               <Tooltip />
-              <Bar dataKey="n" fill="var(--chart-1)" radius={[2, 2, 0, 0]} />
+              {!history && (
+                <Bar
+                  dataKey="logs"
+                  name={t("receivedLogs")}
+                  fill="var(--chart-2)"
+                  radius={[2, 2, 0, 0]}
+                />
+              )}
+              <Bar
+                dataKey="operations"
+                name={t("operations")}
+                fill="var(--chart-1)"
+                radius={[2, 2, 0, 0]}
+              />
             </BarChart>
           </ResponsiveContainer>
         </div>
       </div>
       {!compact && (
-        <div className="rounded-lg border bg-card p-4">
-          <h3 className="mb-3 text-sm font-medium">{t("byOperation")}</h3>
-          {byOp.length === 0 && <p className="text-sm text-muted-foreground">{t("noData")}</p>}
-          <div className="space-y-2">
-            {byOp.map(([op, n]) => (
-              <div key={op} className="flex items-center gap-3 text-sm">
-                <span className="w-32 font-mono">{op}</span>
-                <div className="h-2 flex-1 rounded bg-muted">
-                  <div
-                    className="h-2 rounded bg-accent"
-                    style={{ width: `${(n / byOp[0]![1]) * 100}%` }}
-                  />
-                </div>
-                <span className="w-16 text-right font-mono">{n}</span>
+        <div className="grid gap-6 sm:grid-cols-2">
+          {[
+            { title: t("byOperation"), rows: summary.byOperation },
+            { title: t("byModule"), rows: summary.byModule },
+          ].map((group) => (
+            <section key={group.title}>
+              <h3 className="mb-3 text-sm font-medium">{group.title}</h3>
+              {!group.rows.length && <p className="text-sm text-muted-foreground">{t("noData")}</p>}
+              <div className="divide-y divide-border">
+                {group.rows.map(([name, count]) => (
+                  <div key={name} className="flex items-center justify-between gap-3 py-2 text-sm">
+                    <span className="break-all font-mono">{name}</span>
+                    <span className="font-mono">{count.toLocaleString()}</span>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </section>
+          ))}
         </div>
       )}
     </div>
