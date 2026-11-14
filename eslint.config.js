@@ -46,4 +46,13 @@ export default tseslint.config(
     },
   },
   eslintPluginPrettier,
+  {
+    // Generated files are regenerated in the platform's format, not the project's.
+    // Keep lint rules enabled; only skip formatting these immutable outputs.
+    files: [
+      "src/integrations/supabase/types.ts",
+      "src/integrations/supabase/previewAuthStorage.ts",
+    ],
+    rules: { "prettier/prettier": "off" },
+  },
 );
