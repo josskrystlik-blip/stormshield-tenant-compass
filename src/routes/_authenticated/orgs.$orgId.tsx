@@ -123,7 +123,7 @@ function OrgPage() {
         </div>
       )}
       <Tabs defaultValue={isCustomer ? "keys" : "children"}>
-        <TabsList className="flex-wrap">
+        <TabsList className="h-auto flex-wrap">
           {!isCustomer && <TabsTrigger value="children">{t("children")}</TabsTrigger>}
           {isCustomer && <TabsTrigger value="keys">{t("keys")}</TabsTrigger>}
           {isCustomer && <TabsTrigger value="config">{t("config")}</TabsTrigger>}
@@ -239,13 +239,13 @@ function Health({ orgId }: { orgId: string }) {
     queryFn: async () =>
       (
         await supabase
-          .from("usage_events")
-          .select("occurred_at")
+          .from("usage_counters")
+          .select("last_received_at")
           .eq("org_id", orgId)
-          .order("occurred_at", { ascending: false })
+          .order("last_received_at", { ascending: false })
           .limit(1)
           .maybeSingle()
-      ).data?.occurred_at ?? null,
+      ).data?.last_received_at ?? null,
   });
   const { level } = healthState(last ?? null, siem);
   const msg = {

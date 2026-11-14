@@ -62,28 +62,32 @@ export const confQuery = (orgId: string) =>
       (await supabase.from("module_configs").select("*").eq("org_id", orgId)).data ?? [],
   });
 
-export const usageQuery = (orgIds: string[]) =>
+export const usageQuery = (orgIds: string[], day?: string) =>
   queryOptions({
-    queryKey: ["usage", orgIds],
+    queryKey: ["usage", orgIds, day ?? "history"],
+    refetchInterval: 60000,
     queryFn: async () => {
-      const since = new Date(Date.now() - 30 * 86400000).toISOString();
-      const all: {
-        org_id: string;
-        operation: string;
-        outcome: string;
-        occurred_at: string;
-        module: string | null;
-      }[] = [];
+      if (!orgIds.length) return [];
+      const end = day ? new Date(`${day}T00:00:00Z`).getTime() + 86400000 : Date.now();
+      const since = new Date(day ? end - 86400000 : end - 30 * 86400000).toISOString();
+      const all: import("@/lib/log-statistics").UsageCounter[] = [];
       for (let from = 0; ; from += 1000) {
-        const { data } = await supabase
-          .from("usage_events")
-          .select("org_id, operation, outcome, occurred_at, module")
+        const { data, error } = await supabase
+          .from("usage_counters")
+          .select("*")
           .in("org_id", orgIds)
-          .gte("occurred_at", since)
-          .order("occurred_at")
+          .gte("bucket", since)
+          .lt("bucket", new Date(end).toISOString())
+          .order("bucket")
+          .order("org_id")
+          .order("module")
+          .order("operation")
+          .order("outcome")
+          .order("metric")
           .range(from, from + 999);
+        if (error) throw error;
         all.push(...(data ?? []));
-        if (!data || data.length < 1000 || all.length >= 20000) break;
+        if (!data || data.length < 1000) break;
       }
       return all;
     },

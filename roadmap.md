@@ -1,8 +1,11 @@
 # Roadmap
 
+- [x] Consolidate KmaaS log statistics per tenant over one UTC day; hourly counters, transient raw SIEM relay, 48 h deduplication; 110 tests and real authenticated collector-to-UI/CSV check, tenant isolation and write refusal verified.
+- [ ] Validate export from a real KmaaS and authenticated SIEM — requires authorized KmaaS/SIEM endpoints; synthetic JSON/NDJSON flow tested.
+
 - [x] Add executable business regression tests and document real-integration coverage gaps — 45 tests pass; GitHub workflow added locally
-- [ ] Complete real business integration tests — requires isolated PostgreSQL/Auth test environment, receiving test email, SEP/SIEM test endpoints; collection endpoint still missing
-- [ ] Establish systematic Git PR delivery and versioned packages/releases — automation not configured yet
+- [ ] Complete real business integration tests — requires isolated PostgreSQL/Auth test environment, receiving test email, SEP/SIEM test endpoints; collection endpoint now present and synthetic flow verified
+- [x] Establish systematic Git PR delivery and versioned packages/releases — ci.yml/cd.yml/release.yml en place, PR #4 fusionnée, release v0.2.0 publiée
 - [ ] Validate PostgreSQL-compatible on-prem installation, including authentication and data access — complete independent installation not tested yet
 - [x] Document on-prem environment configuration and secure service startup
 - [x] Self-service partner signup with email confirmation, partner name and username
