@@ -100,13 +100,15 @@ function OrgPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-semibold">{org.name}</h1>
-            <OrgBadge org={org} />
+      <div className="grid min-w-0 gap-4 sm:flex sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex">
+            <h1 className="min-w-0 break-words text-2xl font-semibold">{org.name}</h1>
+            <span className="shrink-0">
+              <OrgBadge org={org} />
+            </span>
           </div>
-          <p className="mt-1 font-mono text-xs text-muted-foreground">
+          <p className="mt-1 break-all font-mono text-xs text-muted-foreground">
             {org.sep_tenant_id ? `${t("sepTenant")}: ${org.sep_tenant_id}` : org.id}
             {org.expires_at &&
               ` · ${t("expires")} ${new Date(org.expires_at).toLocaleDateString()}`}
@@ -123,7 +125,7 @@ function OrgPage() {
         </div>
       )}
       <Tabs defaultValue={isCustomer ? "keys" : "children"}>
-        <TabsList className="h-auto flex-wrap">
+        <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:flex sm:w-fit sm:flex-wrap [&>button]:min-h-11 [&>button]:whitespace-normal">
           {!isCustomer && <TabsTrigger value="children">{t("children")}</TabsTrigger>}
           {isCustomer && <TabsTrigger value="keys">{t("keys")}</TabsTrigger>}
           {isCustomer && <TabsTrigger value="config">{t("config")}</TabsTrigger>}
@@ -210,7 +212,7 @@ function ExpiryBanner({
   }
   return (
     <div
-      className={`flex flex-wrap items-center justify-between gap-3 rounded border px-4 py-2 text-sm ${phase === "expired" ? "border-destructive bg-destructive/10" : "border-accent bg-accent/10"}`}
+      className={`grid gap-3 rounded border px-4 py-2 text-sm sm:flex sm:items-center sm:justify-between ${phase === "expired" ? "border-destructive bg-destructive/10" : "border-accent bg-accent/10"}`}
     >
       <span>
         {phase === "expired"
@@ -218,7 +220,7 @@ function ExpiryBanner({
           : t("expiresSoon").replace("{n}", String(daysLeft))}
       </span>
       {canAct && (
-        <div className="flex gap-2">
+        <div className="grid gap-2 sm:flex">
           <Button size="sm" variant="outline" onClick={() => act("extend")}>
             {t("extend30")}
           </Button>
@@ -389,7 +391,7 @@ function Keys({ orgId, canManage }: { orgId: string; canManage: boolean }) {
       {canManage && (
         <form
           onSubmit={create}
-          className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4"
+          className="admin-form grid gap-3 rounded-lg border bg-card p-4 sm:flex sm:flex-wrap sm:items-end"
         >
           <div className="space-y-1">
             <Label>{t("module")}</Label>
@@ -437,7 +439,7 @@ function Keys({ orgId, canManage }: { orgId: string; canManage: boolean }) {
           <Button type="submit">{t("newKey")}</Button>
         </form>
       )}
-      <div className="rounded-lg border bg-card">
+      <div className="hidden rounded-lg border bg-card sm:block">
         <Table>
           <TableHeader>
             <TableRow>
@@ -520,6 +522,65 @@ function Keys({ orgId, canManage }: { orgId: string; canManage: boolean }) {
             )}
           </TableBody>
         </Table>
+      </div>
+      <div className="space-y-3 sm:hidden">
+        {!keys.length && <p className="py-4 text-sm text-muted-foreground">{t("noData")}</p>}
+        {keys.map((k) => (
+          <article key={k.id} className="min-w-0 space-y-3 rounded-lg border bg-card p-4">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3">
+              <div className="min-w-0">
+                <h3 className="break-words font-medium">{k.display_name}</h3>
+                <p className="mt-1 break-words font-mono text-xs text-muted-foreground">
+                  {k.module} · {k.algorithm}
+                  {k.key_length ? `-${k.key_length}` : ""} · v{k.version_count}
+                </p>
+              </div>
+              <Badge className="shrink-0" variant={k.status === "active" ? "default" : "secondary"}>
+                {k.status}
+              </Badge>
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+              <span className="min-w-0 text-sm">{t("autoRotation")}</span>
+              {canManage ? (
+                <Select
+                  value={k.rotation_days ? String(k.rotation_days) : "off"}
+                  onValueChange={(v) => setRotation(k.id, v)}
+                >
+                  <SelectTrigger className="w-32" aria-label={t("autoRotation")}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="off">{t("off")}</SelectItem>
+                    {ROTATION_CHOICES.map((d) => (
+                      <SelectItem key={d} value={String(d)}>
+                        {d} {t("days")}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span className="text-sm">
+                  {k.rotation_days ? `${k.rotation_days} ${t("days")}` : t("off")}
+                </span>
+              )}
+            </div>
+            {rotationState(k).due && <Badge variant="destructive">{t("rotationDue")}</Badge>}
+            {canManage && (
+              <div className="grid gap-2">
+                <Button variant="outline" onClick={() => act(k.id, "rotate")}>
+                  <RotateCw className="h-4 w-4" />
+                  {t("rotate")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  onClick={() => act(k.id, k.status === "active" ? "disable" : "enable")}
+                >
+                  {k.status === "active" ? t("disable") : t("enable")}
+                </Button>
+              </div>
+            )}
+          </article>
+        ))}
       </div>
     </div>
   );
@@ -608,8 +669,8 @@ function ConfEditor({
   useEffect(() => setText(JSON.stringify(initial, null, 2)), [initial]);
   return (
     <div className="rounded-lg border bg-card p-4">
-      <div className="mb-2 flex items-center justify-between">
-        <h3 className="font-mono text-sm font-medium">admin/{module}/conf</h3>
+      <div className="mb-2 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3">
+        <h3 className="min-w-0 break-all font-mono text-sm font-medium">admin/{module}/conf</h3>
         {!disabled && (
           <Button
             size="sm"
@@ -688,7 +749,7 @@ function Siem({ orgId, canManage }: { orgId: string; canManage: boolean }) {
       {canManage && (
         <form
           onSubmit={add}
-          className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4"
+          className="admin-form grid gap-3 rounded-lg border bg-card p-4 sm:flex sm:flex-wrap sm:items-end"
         >
           <div className="space-y-1">
             <Label>{t("name")}</Label>
@@ -832,7 +893,7 @@ function Users({ orgId, isAdmin }: { orgId: string; isAdmin: boolean }) {
       {isAdmin && (
         <form
           onSubmit={submit}
-          className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4"
+          className="admin-form grid gap-3 rounded-lg border bg-card p-4 sm:flex sm:flex-wrap sm:items-end"
         >
           <div className="flex-1 space-y-1">
             <Label>{t("email")}</Label>
@@ -948,7 +1009,7 @@ function Audit({ orgId }: { orgId: string }) {
   }
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
+      <div className="admin-form grid gap-3 sm:flex sm:flex-wrap sm:items-end">
         <div className="space-y-1">
           <Label>{t("actor")}</Label>
           <Input
@@ -1045,16 +1106,16 @@ function OrgSecurity({ org }: { org: any }) {
   }
   return (
     <div className="space-y-4 rounded-lg border bg-card p-4">
-      <div className="flex items-center justify-between">
-        <div>
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+        <div className="min-w-0">
           <Label>{t("mfaRequired")}</Label>
           <p className="text-xs text-muted-foreground">{t("mfaInheritHelp")}</p>
         </div>
         <Switch checked={org.mfa_required} onCheckedChange={(v) => patch({ mfa_required: v })} />
       </div>
       {org.kind === "customer" && (
-        <div className="flex items-center justify-between">
-          <div>
+        <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+          <div className="min-w-0">
             <Label>{t("apiMode")}</Label>
             <p className="text-xs text-muted-foreground">{t("apiModeHelp")}</p>
           </div>

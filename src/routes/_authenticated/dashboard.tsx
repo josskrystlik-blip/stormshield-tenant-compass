@@ -57,14 +57,14 @@ function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
+      <div className="grid min-w-0 gap-4 sm:flex sm:items-end sm:justify-between">
+        <div className="min-w-0">
           <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">
             {t("dashboard")}
           </p>
           <h1 className="text-2xl font-semibold">{t("welcome")}</h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="grid gap-3 sm:flex sm:items-center">
           {demoOrg && !orgs.includes(demoOrg) && (
             <Link
               to="/orgs/$orgId"
@@ -79,7 +79,7 @@ function Dashboard() {
           />
         </div>
       </div>
-      <div className="grid gap-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           [t("partners"), orgs.filter((o) => o.kind === "partner").length],
           [t("customers"), customers.filter((o) => !o.is_test && !o.is_demo).length],

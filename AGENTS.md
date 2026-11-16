@@ -43,3 +43,5 @@ use the editor.
 - UI strings go through `src/lib/i18n.tsx` (FR/EN); never hardcode user-facing text in one language.
 - SSO (Entra ID via Microsoft provider, Okta via the single custom OIDC provider) is bound per email domain in `sso_connections` on platform/partner orgs; `syncSsoMemberships` runs after SSO sign-in and only adds/removes memberships with `source='sso'`, so manual grants are never overwritten by IdP groups.
 - CI/CD is split: `ci.yml` (PR only: lint, typecheck, coverage, build check), `cd.yml` (main: product archive + image), `release.yml` (tag: promote cd artefacts, no rebuild); keeps branch builds cheap and releases identical to what was tested.
+- Desktop and mobile administration share navigation and permission-gated actions; keep platform organizations accessible so platform admins can manage their security and SSO settings.
+- Installability uses a manifest and local icons only, without an app-shell service worker; administrative data and authentication must remain network-backed.

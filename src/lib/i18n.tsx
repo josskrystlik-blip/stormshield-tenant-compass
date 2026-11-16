@@ -5,6 +5,7 @@ export type Lang = "fr" | "en";
 const dict = {
   fr: {
     appName: "SEP Console",
+    menu: "Menu d’administration",
     tagline: "Administration multi-tenant du service de chiffrement Stormshield",
     heroText:
       "Opérez vos partenaires, clients et tenants de test depuis une seule console — en SaaS ou sur site.",
@@ -180,6 +181,7 @@ const dict = {
   },
   en: {
     appName: "SEP Console",
+    menu: "Administration menu",
     tagline: "Multi-tenant administration for the Stormshield encryption service",
     heroText:
       "Run your partners, customers and test tenants from one console — SaaS or on-premises.",

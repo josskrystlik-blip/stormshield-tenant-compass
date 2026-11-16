@@ -86,6 +86,8 @@
   --sidebar-border: oklch(0.3 0.035 252);
   --sidebar-ring: oklch(0.7 0.17 50);
   --gradient-hero: linear-gradient(135deg, oklch(0.2 0.035 252), oklch(0.32 0.09 250));
+  --app-theme-color: #0e2234;
+  --app-launch-background: #f7f8fa;
 }
 
 @layer base {
@@ -115,4 +117,43 @@
       transparent 1px
     );
   background-size: 32px 32px;
+}
+
+.mobile-header {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+}
+.mobile-navigation {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+@media (max-width: 639px) {
+  .admin-content {
+    padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+  }
+  .admin-content input,
+  .admin-content textarea,
+  .admin-content select {
+    font-size: 16px;
+  }
+  .admin-content button {
+    min-height: 2.75rem;
+  }
+  .admin-content [role="switch"] {
+    min-height: 1.5rem;
+    flex-shrink: 0;
+  }
+  .admin-form > div {
+    min-width: 0;
+    width: 100%;
+  }
+  .admin-form input,
+  .admin-form [role="combobox"] {
+    width: 100%;
+  }
+  .admin-content td:last-child:has(button),
+  .admin-content th:last-child:empty {
+    position: sticky;
+    right: 0;
+    background: var(--card);
+  }
 }
