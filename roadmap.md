@@ -1,5 +1,7 @@
 # Roadmap
 
+- [x] Restore mobile administration navigation and actions; manifest-only PWA with local icons. Signed-in partner/customer screens verified at 390/320 px and desktop, 24 related tests passed; device installation requires publication and a real phone check.
+
 - [x] Consolidate KmaaS log statistics per tenant over one UTC day; hourly counters, transient raw SIEM relay, 48 h deduplication; 110 tests and real authenticated collector-to-UI/CSV check, tenant isolation and write refusal verified.
 - [ ] Validate export from a real KmaaS and authenticated SIEM — requires authorized KmaaS/SIEM endpoints; synthetic JSON/NDJSON flow tested.
 

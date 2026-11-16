@@ -1,0 +1,22 @@
+{
+  "id": "/",
+  "name": "Stormshield SEP Console",
+  "short_name": "SEP Console",
+  "description": "Console d’administration multi-tenant Stormshield SEP",
+  "lang": "fr",
+  "start_url": "/dashboard",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f8fa",
+  "theme_color": "#0e2234",
+  "icons": [
+    { "src": "/icons/sep-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/sep-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    {
+      "src": "/icons/sep-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
