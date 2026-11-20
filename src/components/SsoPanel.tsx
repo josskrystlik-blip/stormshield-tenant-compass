@@ -54,7 +54,7 @@ export function SsoPanel({ orgId }: { orgId: string }) {
     <div className="space-y-6">
       <p className="text-sm text-muted-foreground">{t("ssoHelp")}</p>
       <form
-        className="flex flex-wrap items-end gap-3 rounded-lg border bg-card p-4"
+        className="admin-form grid gap-3 rounded-lg border bg-card p-4 sm:flex sm:flex-wrap sm:items-end"
         onSubmit={async (e) => {
           e.preventDefault();
           try {
@@ -94,13 +94,13 @@ export function SsoPanel({ orgId }: { orgId: string }) {
       {conns.length === 0 && <p className="text-sm text-muted-foreground">{t("ssoNone")}</p>}
       {conns.map((c: any) => (
         <div key={c.id} className="space-y-4 rounded-lg border bg-card p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="font-medium">
+          <div className="grid min-w-0 gap-3 sm:flex sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <div className="break-all font-medium">
                 {c.provider === "microsoft" ? "Microsoft Entra ID" : "Okta"} · @{c.email_domain}
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-3">
               <Label htmlFor={`en-${c.id}`} className="text-sm">
                 {t("enabled")}
               </Label>
@@ -182,7 +182,7 @@ function Mappings({ orgId, connectionId }: { orgId: string; connectionId: string
     <div className="space-y-3">
       <h3 className="text-sm font-semibold">{t("ssoMappings")}</h3>
       <form
-        className="flex flex-wrap items-end gap-2"
+        className="admin-form grid gap-3 sm:flex sm:flex-wrap sm:items-end"
         onSubmit={async (e) => {
           e.preventDefault();
           try {
