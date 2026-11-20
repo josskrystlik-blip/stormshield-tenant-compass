@@ -1,0 +1,55 @@
+name: security
+on:
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    - cron: "25 5 * * 1"
+permissions:
+  contents: read
+jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: "1.3.11" }
+      # Audit the committed lockfile, including development and transitive packages.
+      # No dependency installation or package lifecycle scripts are needed.
+      - name: Full advisory report
+        continue-on-error: true
+        run: bun audit --json > dependency-audit.json
+      - name: Block high and critical vulnerabilities
+        run: bun audit --audit-level high
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-security-report
+          path: dependency-audit.json
+          retention-days: 14
+          if-no-files-found: error
+  static-analysis:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: Install pinned scanner
+        # MCP in this scanner version needs the pre-2.14 Pydantic typing API.
+        run: pip install semgrep==1.145.0 pydantic==2.12.5
+      - name: Scan code and secrets
+        env:
+          SEMGREP_SEND_METRICS: "off"
+        run: >-
+          semgrep scan --config p/javascript --config p/typescript --config p/secrets
+          --severity ERROR --error --metrics off --disable-version-check
+          --exclude src/routeTree.gen.ts --exclude src/integrations/supabase/types.ts
+          --json --output static-security.json src .github deploy Dockerfile
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: static-security-report
+          path: static-security.json
+          retention-days: 14
+          if-no-files-found: error
