@@ -2,7 +2,7 @@ import { z } from "zod";
 
 export const MAX_LOG_BATCH = 5000;
 export const MAX_LOG_BYTES = 5 * 1024 * 1024;
-const logSchema = z.record(z.unknown());
+const logSchema = z.record(z.string(), z.unknown());
 const business = new Set(["kas", "dke", "crypto_api", "cse"]);
 const failures = new Set(["emerg", "alert", "crit", "err"]);
 export type CounterEvent = {
