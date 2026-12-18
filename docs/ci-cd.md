@@ -4,6 +4,7 @@
 PR          -> ci.yml      : lint, typecheck, tests + couverture, build de vérification, sécurité (parallèle)
 merge main  -> cd.yml      : tests, build Node, archive + sha256 (artefact 30 j), image ghcr :sha-<commit> et :main
 cd réussi   -> auto-release.yml : calcule le tag vX.Y.Z (commits conventionnels), le pousse, lance release.yml
+PR (deploy/compose, drizzle, deps) + lundi -> compose-smoke.yml : monte la pile Compose, migrations, sonde passerelle/Auth/REST, inscription
 tag v*      -> release.yml : reprend l'archive et l'image du commit (aucun rebuild), tags :vX.Y.Z/:latest, release GitHub
 ```
 
@@ -13,6 +14,10 @@ tag v*      -> release.yml : reprend l'archive et l'image du commit (aucun rebui
 - PR uniquement documentaire : jobs ignorés, statut `ci` vert.
 - Cache des dépendances bun et des couches Docker.
 - Docker, archive et release uniquement après fusion.
+
+## Test de fumée de la pile Compose
+
+`compose-smoke.yml` construit `deploy/compose` sur un runner, applique les migrations sur une base vierge, vérifie le registre `app_schema_migrations`, sonde la passerelle, Auth et REST, puis crée un compte via `/auth/v1/signup`. Il est volontairement hors de `ci.yml` (pas de Docker sur le pipeline de PR) : il ne tourne que si `deploy/compose/**`, `drizzle/migrations/**`, `package.json` ou `bun.lock` changent, chaque lundi (dérive des images amont) et à la demande. Ce n'est pas un statut requis. En cas d'échec, les logs des services sont affichés dans le job. Il ne remplace pas un essai réel avec SMTP et HTTPS.
 
 ## Couverture
 
