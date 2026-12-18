@@ -1,0 +1,60 @@
+name: auto-release
+# After a successful cd on main: compute the next semver tag from conventional
+# commits since the last tag, push it, then run release.yml on that tag.
+# (A tag pushed with GITHUB_TOKEN does not trigger release.yml by itself.)
+on:
+  workflow_run:
+    workflows: [cd]
+    types: [completed]
+    branches: [main]
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+jobs:
+  tag:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: "${{ github.event.workflow_run.head_sha }}", fetch-depth: 0, fetch-tags: true }
+      - name: Compute next version
+        id: ver
+        run: |
+          if git tag --points-at "$SHA" | grep -q '^v'; then
+            echo "Commit already tagged: nothing to do."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          LAST=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --merged "$SHA" --sort=-v:refname | head -n1)
+          if [ -z "$LAST" ]; then LAST=v0.0.0; RANGE="$SHA"; else RANGE="$LAST..$SHA"; fi
+          LOG=$(git log --format=%B "$RANGE")
+          if [ -z "$(git log --format=%H "$RANGE")" ]; then
+            echo "No commit since $LAST."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          IFS=. read -r MAJ MIN PAT <<< "${LAST#v}"
+          if printf '%s\n' "$LOG" | grep -Eq '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE'; then
+            MAJ=$((MAJ+1)); MIN=0; PAT=0
+          elif printf '%s\n' "$LOG" | grep -Eq '^feat(\([^)]*\))?:'; then
+            MIN=$((MIN+1)); PAT=0
+          else
+            PAT=$((PAT+1))
+          fi
+          NEXT="v$MAJ.$MIN.$PAT"
+          echo "$LAST -> $NEXT"
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+          echo "version=$NEXT" >> "$GITHUB_OUTPUT"
+      - name: Tag and run release
+        if: steps.ver.outputs.skip != 'true'
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$VERSION" "$SHA" -m "Release $VERSION"
+          git push origin "refs/tags/$VERSION"
+          gh workflow run release.yml --ref "$VERSION"
