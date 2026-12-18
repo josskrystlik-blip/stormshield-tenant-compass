@@ -36,7 +36,7 @@ Seuils dans `vitest.config.ts` (sur `src/lib`), à relever quand la couverture p
 
 ## Publier une version
 
-**Automatique :** après chaque `cd` réussi sur `main`, `auto-release.yml` calcule la version suivante depuis le dernier tag `vX.Y.Z` en lisant les messages de commit (y compris le titre de PR repris dans le commit de fusion) : `type!:` ou `BREAKING CHANGE` → majeur, `feat:` → mineur, sinon correctif. Il pousse le tag puis lance `release.yml` dessus (un tag poussé avec `GITHUB_TOKEN` ne déclenche pas `release.yml` seul). Les fusions purement documentaires ne lancent pas `cd`, donc pas de release. Aucun tag n'est créé si le commit est déjà tagué ou si rien n'a changé depuis le dernier tag.
+**Automatique :** après chaque `cd` réussi sur `main`, `auto-release.yml` calcule la version suivante depuis le dernier tag `vX.Y.Z` en lisant les messages de commit (y compris le titre de PR repris dans le commit de fusion) : `type!:` ou `BREAKING CHANGE` → majeur (en 0.x : mineur, la 1.0.0 reste un tag manuel volontaire), `feat:` → mineur, `fix:` → correctif. Seuls ces commits comptent : sans au moins un `feat:`, `fix:` ou changement cassant depuis le dernier tag (commits Lovable non typés, `chore`, `docs`, `ci`), aucune release n'est créée. Il pousse le tag puis lance `release.yml` dessus (un tag poussé avec `GITHUB_TOKEN` ne déclenche pas `release.yml` seul). Les fusions purement documentaires ne lancent pas `cd`, donc pas de release. Aucun tag n'est créé si le commit est déjà tagué ou si rien n'a changé depuis le dernier tag.
 
 Prérequis : aucune règle de protection de tags bloquant `v*` pour `github-actions[bot]`, et `Settings > Actions > Workflow permissions` autorisant l'écriture.
 
