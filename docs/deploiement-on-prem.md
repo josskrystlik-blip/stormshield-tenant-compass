@@ -2,9 +2,36 @@
 
 ## Périmètre et limites
 
-Ce guide décrit une installation Linux derrière HTTPS, avec un backend d'authentification et de données exploité par le client. Il fournit une procédure et des modèles sans secrets, pas une appliance Docker prête à l'emploi. Les commandes correspondent à la configuration du dépôt ; la compilation Node et la recette sur une infrastructure cliente restent à effectuer avant production.
+Ce guide décrit une installation Linux derrière HTTPS, avec un backend d'authentification et de données exploité par le client. Deux voies existent :
+
+- **Voie A — Docker Compose tout-en-un** (section 0) : une pile `deploy/compose/` embarquant PostgreSQL, Auth, API REST, migrations, console et passerelle. Recommandée pour une installation simple ; non encore recettée sur une infrastructure cliente.
+- **Voie B — installation manuelle** (sections 1 à 6) : backend compatible fourni par le client, compilation Node et systemd.
+
+Les sections 7 à 11 (HTTPS, premier administrateur, SEP, recette, exploitation) s'appliquent aux deux voies. La recette sur une infrastructure cliente reste à effectuer avant production.
 
 Héberger seulement la console en conservant Lovable Cloud est une installation **hybride**, pas entièrement on-prem. Une installation indépendante exige un backend auto-hébergé compatible avec les clients du dépôt : API REST, Auth, schéma `auth`, rôles `anon` / `authenticated` / `service_role`, fonctions d'authentification et politiques RLS. **PostgreSQL seul ne suffit pas.** Les clés privilégiées et le mot de passe de la base Lovable Cloud ne sont pas disponibles : fournir les identifiants de votre propre installation. Ne pas recopier les coordonnées ou données du service hébergé.
+
+## 0. Voie A : Docker Compose tout-en-un
+
+La pile `deploy/compose/docker-compose.yml` démarre : `db` (PostgreSQL), `auth` (GoTrue), `rest` (PostgREST), `migrate` (job unique), `app` (console, compilée par `deploy/compose/Dockerfile`) et `gateway` (nginx, port `HTTP_PORT`, 8080 par défaut). La console, `/auth/v1` et `/rest/v1` sont servis sur **une seule origine**, sans CORS. Prérequis : Docker Engine avec le plugin Compose, DNS et reverse proxy HTTPS (section 7) devant la passerelle.
+
+```sh
+cd deploy/compose
+./generate-env.sh https://console.client.example   # une fois ; sans argument : http://localhost:8080
+docker compose up -d --build
+docker compose ps
+```
+
+- `generate-env.sh` crée `deploy/compose/.env` (mode 600, exclu de Git) : mot de passe PostgreSQL, secret JWT et clés `anon` / `service_role` signées avec ce secret. Il refuse d'écraser un `.env` existant. Conserver ce fichier dans un coffre ; ne jamais le publier ni l'inclure dans une archive.
+- `PUBLIC_URL` et `ANON_KEY` sont incorporés au navigateur à la compilation : relancer `docker compose up -d --build` après modification. Un changement de secret serveur n'exige qu'un redémarrage du service concerné.
+- `migrate` attend la création de `auth.users` par Auth, puis applique **toutes** les migrations `drizzle/migrations/*.sql` (0000 à 0007) dans l'ordre, chacune une fois, dans une transaction, avec un registre `public.app_schema_migrations`. Redémarrer la pile ne rejoue rien. Un échec bloque le démarrage de `app` : consulter `docker compose logs migrate`.
+- Les mots de passe des rôles de service sont fixés au **premier** démarrage du volume `db-data`. Changer `POSTGRES_PASSWORD` ensuite exige de modifier aussi les rôles dans la base.
+- `MAILER_AUTOCONFIRM=true` par défaut pour un essai sans e-mail. **En production, le passer à `false` et renseigner `SMTP_*`** : sinon les comptes sont confirmés sans vérification d'adresse.
+- SEP live : renseigner `SEP_API_URL`, `SEP_API_KEY_NAME` et `SEP_API_KEY_VALUE` dans `.env`, puis `docker compose up -d app`.
+- Ne publier que le port de la passerelle (derrière HTTPS). Ne pas exposer PostgreSQL, Auth ni PostgREST. Sauvegarder le volume `db-data` (par exemple `docker compose exec db pg_dumpall -U supabase_admin`) et tester la restauration.
+- Mises à jour : sauvegarder, `git pull`, `docker compose up -d --build`. Les nouvelles migrations sont appliquées automatiquement ; revenir à l'ancienne image n'annule pas une migration.
+
+Les données de démo insérées par `0000_migration.sql` (section 2) s'appliquent aussi ici : les examiner et les nettoyer avant ouverture aux clients. Les sections 1 à 6 ne sont pas nécessaires avec cette voie ; passer aux sections 7 à 11.
 
 ## 1. Prérequis
 
@@ -17,11 +44,7 @@ Héberger seulement la console en conservant Lovable Cloud est une installation 
 
 ## 2. Initialiser les données locales
 
-Sur un backend **neuf et isolé**, initialiser d'abord ses services Auth, leurs schémas et rôles. Vérifier la disponibilité de `gen_random_uuid()` et `gen_random_bytes()`. Appliquer une seule fois, dans cet ordre :
-
-1. `drizzle/migrations/0000_migration.sql`
-2. `drizzle/migrations/0001_migration.sql`
-3. `drizzle/migrations/0002_partner_self_signup.sql`
+Sur un backend **neuf et isolé**, initialiser d'abord ses services Auth, leurs schémas et rôles. Vérifier la disponibilité de `gen_random_uuid()` et `gen_random_bytes()`. Appliquer une seule fois chacune, dans l'ordre numérique, **toutes** les migrations de `drizzle/migrations/` (0000 à 0007 : `0000_migration`, `0001_migration`, `0002_partner_self_signup`, `0003_harden_demo_readonly`, `0004_test_tenant_expiry`, `0005_priority2_security`, `0006_sso_connections`, `0007_usage_hourly_counters`). `0004` et `0007` exigent l'extension `pg_cron`.
 
 Exemple depuis une machine d'administration, à répéter dans cet ordre avec le bon fichier :
 
@@ -205,13 +228,14 @@ Un démarrage réussi ne remplace pas cette recette. Cette intervention document
 
 Livrer des artefacts versionnés immuables. Sauvegarder avant migration et préparer le retour arrière : revenir à l'ancien code n'annule pas la migration. Redémarrer après modification d'un secret serveur ; recompiler après modification d'une variable `VITE_`. Révoquer les anciennes clés après validation du remplacement.
 
-| Symptôme                               | Contrôle                                                                                                    |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `.env` absent dans Git                 | Normal : renseigner les modèles localement, ne pas publier le vrai fichier.                                 |
-| Entrée Node absente                    | Compiler hors Lovable avec le preset Node, pas une sortie Cloudflare.                                       |
-| Page publique OK mais actions refusées | Variables serveur, cohérence URL/clé, transmission de `Authorization`, session et rôles. Conserver les RLS. |
-| E-mail absent ou retour erroné         | SMTP, URL du site et liste exacte des URL de retour du backend local.                                       |
-| Échec SEP live                         | Trois variables, droits, réseau et certificat ; ne pas afficher clé ou réponse complète.                    |
-| Collecte 404                           | Point d'entrée manquant : livraison et recette nécessaires, pas un contournement au proxy.                  |
+| Symptôme                                            | Contrôle                                                                                                     |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `.env` absent dans Git                              | Normal : renseigner les modèles localement, ne pas publier le vrai fichier.                                  |
+| Entrée Node absente                                 | Compiler hors Lovable avec le preset Node, pas une sortie Cloudflare.                                        |
+| Page publique OK mais actions refusées              | Variables serveur, cohérence URL/clé, transmission de `Authorization`, session et rôles. Conserver les RLS.  |
+| E-mail absent ou retour erroné                      | SMTP, URL du site et liste exacte des URL de retour du backend local.                                        |
+| `migrate` en échec / `app` ne démarre pas (Compose) | `docker compose logs migrate auth db` ; vérifier `pg_cron` et que `.env` provient bien de `generate-env.sh`. |
+| Échec SEP live                                      | Trois variables, droits, réseau et certificat ; ne pas afficher clé ou réponse complète.                     |
+| Collecte 404                                        | Point d'entrée manquant : livraison et recette nécessaires, pas un contournement au proxy.                   |
 
 Surveiller disponibilité Auth/API, erreurs, espace disque et certificats. Définir une rétention, des sauvegardes chiffrées et des exercices de restauration. Maintenir runtimes et dépendances.
