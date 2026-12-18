@@ -3,6 +3,7 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # run on a tag ref, used by auto-release.yml
 permissions:
   contents: write
   packages: write
@@ -15,6 +16,9 @@ jobs:
       VERSION: ${{ github.ref_name }}
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
+      - name: Require a version tag
+        run: |
+          case "$VERSION" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::Run this workflow on a vX.Y.Z tag, not '$VERSION'."; exit 1;; esac
       - name: Find cd run for this commit
         run: |
           RUN=$(gh run list -R "$GITHUB_REPOSITORY" --workflow cd.yml --commit "$GITHUB_SHA" --status success --json databaseId -q '.[0].databaseId')
