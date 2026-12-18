@@ -4,7 +4,7 @@ This project was built with [Lovable](https://lovable.dev).
 
 ## Déploiement on-prem
 
-Consultez le [guide de déploiement on-prem sécurisé](docs/deploiement-on-prem.md) : backend local, variables, compilation Node, démarrage et contrôles avant production.
+Consultez le [guide de déploiement on-prem sécurisé](docs/deploiement-on-prem.md) : pile Docker Compose tout-en-un ([`deploy/compose`](deploy/compose/README.md)) ou installation manuelle : backend local, variables, compilation Node, démarrage et contrôles avant production.
 
 - `.env.example` : valeurs publiques de compilation.
 - `deploy/runtime.env.example` : modèle serveur à renseigner hors du dépôt.
