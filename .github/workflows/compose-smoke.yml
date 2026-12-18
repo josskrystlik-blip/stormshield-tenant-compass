@@ -47,8 +47,10 @@ jobs:
       - name: Migrations recorded
         working-directory: deploy/compose
         run: |
+          set -a; . ./.env; set +a
           expected=$(ls ../../drizzle/migrations/*.sql | wc -l)
-          applied=$(docker compose exec -T db psql -U supabase_admin -d postgres -tA \
+          applied=$(docker compose exec -T -e PGPASSWORD="$POSTGRES_PASSWORD" db \
+            psql -h localhost -U supabase_admin -d postgres -tA \
             -c "select count(*) from public.app_schema_migrations")
           echo "applied=$applied expected=$expected"
           test "$applied" -eq "$expected"
