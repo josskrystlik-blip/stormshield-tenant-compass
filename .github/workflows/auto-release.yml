@@ -1,6 +1,6 @@
 name: auto-release
 # After a successful cd on main: compute the next semver tag from conventional
-# commits since the last tag, push it, then run release.yml on that tag.
+# feat/fix/breaking commits since the last tag (untyped commits ignored), push it, then run release.yml on that tag.
 # (A tag pushed with GITHUB_TOKEN does not trigger release.yml by itself.)
 on:
   workflow_run:
@@ -36,10 +36,18 @@ jobs:
           if [ -z "$(git log --format=%H "$RANGE")" ]; then
             echo "No commit since $LAST."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
           fi
+          # Only typed commits count: Lovable and other untyped commits are ignored.
+          BREAKING=$(printf '%s\n' "$LOG" | grep -Ec '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE' || true)
+          FEAT=$(printf '%s\n' "$LOG" | grep -Ec '^feat(\([^)]*\))?:' || true)
+          FIX=$(printf '%s\n' "$LOG" | grep -Ec '^fix(\([^)]*\))?:' || true)
+          if [ "$BREAKING" -eq 0 ] && [ "$FEAT" -eq 0 ] && [ "$FIX" -eq 0 ]; then
+            echo "No feat/fix/breaking commit since $LAST: no release."; echo "skip=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           IFS=. read -r MAJ MIN PAT <<< "${LAST#v}"
-          if printf '%s\n' "$LOG" | grep -Eq '^[a-z]+(\([^)]*\))?!:|^BREAKING CHANGE'; then
+          if [ "$BREAKING" -gt 0 ] && [ "$MAJ" -ge 1 ]; then
             MAJ=$((MAJ+1)); MIN=0; PAT=0
-          elif printf '%s\n' "$LOG" | grep -Eq '^feat(\([^)]*\))?:'; then
+          elif [ "$BREAKING" -gt 0 ] || [ "$FEAT" -gt 0 ]; then
+            # In 0.x a breaking change only bumps the minor: 1.0.0 stays a deliberate manual tag.
             MIN=$((MIN+1)); PAT=0
           else
             PAT=$((PAT+1))
