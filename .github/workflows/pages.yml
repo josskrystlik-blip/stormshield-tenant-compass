@@ -1,0 +1,51 @@
+name: pages
+# Public client-facing site (landing + docs/deploiement-on-prem + docs/statistiques-kmaas) on GitHub Pages.
+# Requires Settings -> Pages -> Source: "GitHub Actions" (one-time, repository admin).
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "docs/deploiement-on-prem.md"
+      - "docs/statistiques-kmaas.md"
+      - ".github/workflows/pages.yml"
+  workflow_run: # refresh the versions list after a release (events from GITHUB_TOKEN do not trigger workflows)
+    workflows: [release]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: main }
+      - name: Fetch releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh api "repos/$GITHUB_REPOSITORY/releases?per_page=10" > site/releases.json
+      - name: Build site
+        run: |
+          npm install --no-save --no-package-lock --prefix site marked@15
+          node site/build.mjs
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with: { path: site/dist }
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

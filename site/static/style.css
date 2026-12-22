@@ -1,0 +1,159 @@
+:root {
+  --fg: #1b2430;
+  --muted: #5b6675;
+  --bg: #fff;
+  --soft: #f3f6fa;
+  --accent: #0b5cad;
+  --line: #d9e0e8;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font:
+    16px/1.6 system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
+  color: var(--fg);
+  background: var(--bg);
+}
+a {
+  color: var(--accent);
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+.brand {
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--fg);
+}
+.top nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.1rem;
+}
+.top nav a {
+  text-decoration: none;
+}
+main {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+}
+.hero {
+  padding: 1.5rem 0 2rem;
+}
+.hero h1 {
+  font-size: 2rem;
+  line-height: 1.2;
+  margin: 0 0 0.75rem;
+}
+.hero p {
+  font-size: 1.1rem;
+  color: var(--muted);
+  max-width: 42rem;
+}
+.btn {
+  display: inline-block;
+  padding: 0.6rem 1.1rem;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+  margin: 0.25rem 0.5rem 0.25rem 0;
+}
+.btn.alt {
+  background: var(--soft);
+  color: var(--accent);
+  border: 1px solid var(--line);
+}
+.grid {
+  display: grid;
+  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  margin: 1rem 0 2rem;
+}
+.card {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 1rem 1.1rem;
+}
+.card h3 {
+  margin: 0.1rem 0 0.4rem;
+  font-size: 1.05rem;
+}
+.card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+.versions {
+  list-style: none;
+  padding: 0;
+}
+.versions li {
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.versions span {
+  color: var(--muted);
+  margin-left: 0.5rem;
+}
+.doc h1,
+.doc h2,
+.doc h3 {
+  line-height: 1.25;
+}
+.doc h2 {
+  margin-top: 2rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.3rem;
+}
+pre,
+.doc pre {
+  background: var(--soft);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 0.8rem;
+  overflow: auto;
+}
+.doc code {
+  background: var(--soft);
+  padding: 0.1rem 0.3rem;
+  border-radius: 4px;
+  font-size: 0.9em;
+}
+.doc pre code {
+  padding: 0;
+  background: none;
+}
+.doc table {
+  border-collapse: collapse;
+  display: block;
+  overflow: auto;
+}
+.doc th,
+.doc td {
+  border: 1px solid var(--line);
+  padding: 0.4rem 0.6rem;
+  text-align: left;
+}
+footer {
+  max-width: 60rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 3rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  border-top: 1px solid var(--line);
+}

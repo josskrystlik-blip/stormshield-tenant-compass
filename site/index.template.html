@@ -1,0 +1,74 @@
+<section class="hero">
+  <h1>Gérez vos tenants SEP depuis une seule console</h1>
+  <p>
+    SEP Console organise vos clients et partenaires en hiérarchie, délègue les droits avec des rôles
+    hérités et s'installe chez vous, derrière votre HTTPS, avec une seule commande Docker Compose.
+  </p>
+  <a class="btn" href="docs/deploiement-on-prem.html">Guide de déploiement</a>
+  <a class="btn alt" href="#versions">Dernières versions</a>
+</section>
+
+<section id="fonctions">
+  <h2>Fonctions</h2>
+  <div class="grid">
+    <div class="card">
+      <h3>Hiérarchie multi-organisations</h3>
+      <p>
+        Plateforme, partenaires, clients : un rôle donné sur une organisation s'applique à toutes
+        celles qui en dépendent.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Connexion d'entreprise</h3>
+      <p>
+        Authentification par e-mail ou SSO (Microsoft Entra ID, Okta), rattachée à un domaine de
+        messagerie.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Mode démo ou connecté</h3>
+      <p>
+        Chaque organisation fonctionne en mode simulé pour essayer, ou en mode connecté à l'API SEP.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Français et anglais</h3>
+      <p>Interface disponible dans les deux langues.</p>
+    </div>
+    <div class="card">
+      <h3>Installation chez vous</h3>
+      <p>
+        Pile Docker Compose tout-en-un (base de données, authentification, API, console) ou
+        installation manuelle.
+      </p>
+    </div>
+    <div class="card">
+      <h3>Versions publiées</h3>
+      <p>Chaque version est livrée avec son archive et sa somme de contrôle SHA-256.</p>
+    </div>
+  </div>
+</section>
+
+<section id="installer">
+  <h2>Installer</h2>
+  <p>
+    La voie recommandée est le Docker Compose fourni dans le dépôt. L'image de la console est
+    construite sur votre serveur, car l'adresse publique et la clé d'accès de votre installation
+    sont intégrées à la compilation.
+  </p>
+  <pre><code>git clone {{GH}}.git
+cd stormshield-tenant-compass/deploy/compose
+./generate-env.sh https://console.example.com
+docker compose up -d --build</code></pre>
+  <p>
+    Le <a href="docs/deploiement-on-prem.html">guide de déploiement</a> détaille HTTPS, le premier
+    administrateur, la connexion à SEP, la recette et l'exploitation. La recette sur une
+    infrastructure cliente reste à faire avant une mise en production.
+  </p>
+</section>
+
+<section id="versions">
+  <h2>Versions</h2>
+  {{VERSIONS}}
+  <p><a href="{{GH}}/releases">Toutes les versions</a> · <a href="{{GH}}">Code source</a></p>
+</section>

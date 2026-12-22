@@ -33,3 +33,7 @@ dist-ssr
 
 # Compose secrets
 deploy/compose/.env
+
+site/dist/
+site/node_modules/
+site/releases.json

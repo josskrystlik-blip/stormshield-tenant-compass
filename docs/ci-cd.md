@@ -5,6 +5,7 @@ PR          -> ci.yml      : lint, typecheck, tests + couverture, build de véri
 merge main  -> cd.yml      : tests, build Node, archive + sha256 (artefact 30 j), image ghcr :sha-<commit> et :main
 cd réussi   -> auto-release.yml : calcule le tag vX.Y.Z (commits conventionnels), le pousse, lance release.yml
 PR (deploy/compose, drizzle, deps) + lundi -> compose-smoke.yml : monte la pile Compose, migrations, sonde passerelle/Auth/REST, inscription
+push main (site/, docs publiées) + release -> pages.yml : site public GitHub Pages
 tag v*      -> release.yml : reprend l'archive et l'image du commit (aucun rebuild), tags :vX.Y.Z/:latest, release GitHub
 ```
 
@@ -18,6 +19,10 @@ tag v*      -> release.yml : reprend l'archive et l'image du commit (aucun rebui
 ## Test de fumée de la pile Compose
 
 `compose-smoke.yml` construit `deploy/compose` sur un runner, applique les migrations sur une base vierge, vérifie le registre `app_schema_migrations`, sonde la passerelle, Auth et REST, puis crée un compte via `/auth/v1/signup`. Il est volontairement hors de `ci.yml` (pas de Docker sur le pipeline de PR) : il ne tourne que si `deploy/compose/**`, `drizzle/migrations/**`, `package.json` ou `bun.lock` changent, chaque lundi (dérive des images amont) et à la demande. Ce n'est pas un statut requis. En cas d'échec, les logs des services sont affichés dans le job. Il ne remplace pas un essai réel avec SMTP et HTTPS.
+
+## Site public (GitHub Pages)
+
+`pages.yml` publie un site statique pour les clients : page de présentation (`site/`), `docs/deploiement-on-prem.md`, `docs/statistiques-kmaas.md` et la liste des dernières versions (API des releases). Seuls ces deux documents sont publiés ; `ci-cd.md` et `tests-metier.md` restent internes. Le site est reconstruit à chaque merge touchant `site/**` ou ces documents, et après chaque release. **Réglage unique, côté administrateur du dépôt :** Settings, Pages, Source « GitHub Actions ». Test local : `npm install --no-save --prefix site marked@15 && node site/build.mjs`, sortie dans `site/dist/`. Relire les documents publiés avant de les modifier : ils deviennent publics.
 
 ## Couverture
 
