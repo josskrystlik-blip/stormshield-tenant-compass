@@ -1,0 +1,898 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Stormshield KMaaS Public API",
+    "description": "Documentation OpenAPI de l'API publique Stormshield KMaaS (composant backend de Stormshield Encryption Platform - SEP).",
+    "version": "4.6.0"
+  },
+  "servers": [
+    {
+      "url": "https://cse.mysds.io",
+      "description": "Serveur par défaut"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Admin",
+      "description": "KMaaS administration module"
+    },
+    {
+      "name": "Kas",
+      "description": "Key Access Service — gestion des KEK suivant le format Trusted Data Format (TDF)"
+    },
+    {
+      "name": "Crypto",
+      "description": "Opérations cryptographiques génériques, indépendantes d'un écosystème spécifique"
+    },
+    {
+      "name": "Dke",
+      "description": "Microsoft Double Key Encryption"
+    },
+    {
+      "name": "Kacls",
+      "description": "Key Access Control List Service pour Google Workspace Client-Side Encryption (CSE)"
+    },
+    {
+      "name": "Health",
+      "description": "Vérification de disponibilité"
+    },
+    {
+      "name": "Pki",
+      "description": "Stormshield Public Key Infrastructure"
+    }
+  ],
+  "paths": {
+    "/health": {
+      "get": {
+        "tags": [
+          "Health"
+        ],
+        "summary": "État de santé du service",
+        "operationId": "getHealth",
+        "responses": {
+          "200": {
+            "description": "Service opérationnel",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/admin/{moduleName}/keys": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Créer une clé",
+        "operationId": "createKey",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          },
+          {
+            "$ref": "#/components/parameters/moduleName"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Clé créée"
+          },
+          "400": {
+            "description": "Requête invalide"
+          },
+          "401": {
+            "description": "Non autorisé"
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Lister les clés",
+        "operationId": "listKeys",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          },
+          {
+            "$ref": "#/components/parameters/moduleName"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Liste des clés",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Non autorisé"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/admin/{moduleName}/keys/{keyId}": {
+      "get": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Récupérer une clé par son identifiant",
+        "operationId": "getKey",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          },
+          {
+            "$ref": "#/components/parameters/moduleName"
+          },
+          {
+            "$ref": "#/components/parameters/keyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Détails de la clé"
+          },
+          "404": {
+            "description": "Clé introuvable"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Mettre à jour une clé",
+        "operationId": "updateKey",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          },
+          {
+            "$ref": "#/components/parameters/moduleName"
+          },
+          {
+            "$ref": "#/components/parameters/keyId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Clé mise à jour"
+          },
+          "404": {
+            "description": "Clé introuvable"
+          }
+        }
+      }
+    },
+    "/{tenantId}/admin/{moduleName}/keys/{keyId}/versions": {
+      "post": {
+        "tags": [
+          "Admin"
+        ],
+        "summary": "Créer une nouvelle version de clé",
+        "operationId": "createKeyVersion",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          },
+          {
+            "$ref": "#/components/parameters/moduleName"
+          },
+          {
+            "$ref": "#/components/parameters/keyId"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Nouvelle version créée"
+          },
+          "404": {
+            "description": "Clé introuvable"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/kas/encrypt": {
+      "post": {
+        "tags": [
+          "Kas"
+        ],
+        "summary": "Chiffrer des données (KAS / TDF)",
+        "operationId": "kasEncrypt",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Données chiffrées"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/kas/decrypt": {
+      "post": {
+        "tags": [
+          "Kas"
+        ],
+        "summary": "Déchiffrer des données (KAS / TDF)",
+        "operationId": "kasDecrypt",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Données déchiffrées"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/kas/rewrap": {
+      "post": {
+        "tags": [
+          "Kas"
+        ],
+        "summary": "Effectuer un rewrap KAS",
+        "operationId": "kasRewrap",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Clé re-encapsulée"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/crypto/encrypt": {
+      "post": {
+        "tags": [
+          "Crypto"
+        ],
+        "summary": "Chiffrer des données",
+        "operationId": "cryptoEncrypt",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Données chiffrées"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/crypto/decrypt": {
+      "post": {
+        "tags": [
+          "Crypto"
+        ],
+        "summary": "Déchiffrer des données",
+        "operationId": "cryptoDecrypt",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Données déchiffrées"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/dke/{keyId}": {
+      "get": {
+        "tags": [
+          "Dke"
+        ],
+        "summary": "Récupérer une clé DKE",
+        "operationId": "getDkeKey",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          },
+          {
+            "$ref": "#/components/parameters/keyId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Clé DKE publique"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/dke/{keyId}/{versionId}/Decrypt": {
+      "post": {
+        "tags": [
+          "Dke"
+        ],
+        "summary": "Déchiffrer via DKE",
+        "operationId": "dkeDecrypt",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          },
+          {
+            "$ref": "#/components/parameters/keyId"
+          },
+          {
+            "$ref": "#/components/parameters/versionId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Données déchiffrées"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/delegate": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Déléguer l'accès à une ressource",
+        "operationId": "kaclsDelegate",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Délégation effectuée"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/wrap": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Chiffrer une clé (DEK)",
+        "operationId": "kaclsWrap",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "DEK encapsulée"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/unwrap": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Déchiffrer une clé (DEK)",
+        "operationId": "kaclsUnwrap",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "DEK décapsulée"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/systemwrap": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "System wrap",
+        "operationId": "kaclsSystemWrap",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opération réussie"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/privilegedwrap": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Wrap privilégié",
+        "operationId": "kaclsPrivilegedWrap",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opération réussie"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/privilegedunwrap": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Unwrap privilégié",
+        "operationId": "kaclsPrivilegedUnwrap",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Opération réussie"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/wrapprivatekey": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Encapsuler une clé privée",
+        "operationId": "kaclsWrapPrivateKey",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Clé privée encapsulée"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/privatekeydecrypt": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Déchiffrer avec une clé privée",
+        "operationId": "kaclsPrivateKeyDecrypt",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Données déchiffrées"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/privilegedprivatekeydecrypt": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Déchiffrer avec une clé privée (privilégié)",
+        "operationId": "kaclsPrivilegedPrivateKeyDecrypt",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Données déchiffrées"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/privatekeysign": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Signer avec une clé privée",
+        "operationId": "kaclsPrivateKeySign",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Signature générée"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/rewrap": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Rewrap de clé",
+        "operationId": "kaclsRewrap",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Clé re-encapsulée"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/digest": {
+      "post": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Calculer un condensat (digest)",
+        "operationId": "kaclsDigest",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Digest calculé"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/certs": {
+      "get": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Récupérer les certificats",
+        "operationId": "kaclsGetCerts",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Certificats"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/status": {
+      "get": {
+        "tags": [
+          "Kacls"
+        ],
+        "summary": "Vérifier le statut du service",
+        "operationId": "kaclsGetStatus",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Statut du service"
+          }
+        }
+      }
+    },
+    "/api/v1/{tenantId}/.well-known/est/simpleenroll": {
+      "post": {
+        "tags": [
+          "Pki"
+        ],
+        "summary": "Enrôlement de certificat via EST (Enrollment over Secure Transport)",
+        "operationId": "estSimpleEnroll",
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/tenantId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/pkcs10": {
+              "schema": {
+                "type": "string",
+                "format": "binary"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Certificat émis"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "tenantId": {
+        "name": "tenantId",
+        "in": "path",
+        "required": true,
+        "description": "Identifiant du tenant",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "moduleName": {
+        "name": "moduleName",
+        "in": "path",
+        "required": true,
+        "description": "Nom du module (ex: kas, crypto, dke, kacls)",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "keyId": {
+        "name": "keyId",
+        "in": "path",
+        "required": true,
+        "description": "Identifiant de la clé",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "versionId": {
+        "name": "versionId",
+        "in": "path",
+        "required": true,
+        "description": "Identifiant de la version de la clé",
+        "schema": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

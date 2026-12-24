@@ -1,54 +1,109 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
-import { authenticateCronRequest } from "@/integrations/supabase/cron-auth";
+import { and, eq, isNotNull } from "drizzle-orm";
+
+async function authenticateJob(request: Request): Promise<Response | null> {
+  const currentSecret = process.env["CRON_SECRET"] || process.env["LOVABLE_CRON_SECRET"];
+  const previousSecret = process.env["LOVABLE_CRON_SECRET_PREVIOUS"];
+
+  if (!currentSecret) {
+    return new Response("Server configuration error", { status: 500 });
+  }
+
+  const match = /^Bearer ([^\s,]+)$/.exec(request.headers.get("authorization") ?? "");
+  const token = match?.[1];
+  if (!token) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  const digest = (value: string) => createHash("sha256").update(value, "utf8").digest();
+  const providedDigest = digest(token);
+  const currentMatches = timingSafeEqual(providedDigest, digest(currentSecret));
+  const previousMatches = timingSafeEqual(providedDigest, digest(previousSecret ?? currentSecret));
+
+  if (!currentMatches && !previousMatches) {
+    return new Response("Unauthorized", { status: 401 });
+  }
+
+  return null;
+}
 
 // Scheduled: rotates active keys whose rotation period has elapsed (live orgs via SEP API).
 export const Route = createFileRoute("/api/public/jobs/rotate-keys")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const authFailure = await authenticateCronRequest(request);
+        const authFailure = await authenticateJob(request);
         if (authFailure) return authFailure;
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+        const { db } = await import("@/db/index.ts");
+        const { auditLog, organizations, sepKeys } = await import("@/db/schema.ts");
         const { rotationState } = await import("@/lib/security-rules");
-        const { data: keys } = await supabaseAdmin
-          .from("sep_keys")
-          .select(
-            "id, org_id, module, display_name, version_count, rotation_days, rotated_at, created_at, status, organizations(api_mode, sep_tenant_id, status)",
-          )
-          .not("rotation_days", "is", null)
-          .eq("status", "active")
-          .limit(1000);
+        const { kmaasCreateKeyVersion } = await import("@/lib/sep-live.server");
+
+        let rows: {
+          key: typeof sepKeys.$inferSelect;
+          org: typeof organizations.$inferSelect;
+        }[];
+        try {
+          rows = await db
+            .select({ key: sepKeys, org: organizations })
+            .from(sepKeys)
+            .innerJoin(organizations, eq(sepKeys.orgId, organizations.id))
+            .where(and(isNotNull(sepKeys.rotationDays), eq(sepKeys.status, "active")))
+            .limit(1000);
+        } catch (error) {
+          console.error("[RotateKeys] query failed:", error);
+          return Response.json({ error: "Database unavailable" }, { status: 503 });
+        }
+
         let rotated = 0;
-        const failures: string[] = [];
-        for (const k of (keys ?? []) as any[]) {
-          if (!rotationState(k).due || k.organizations?.status === "suspended") continue;
+        let failures = 0;
+        for (const { key: k, org } of rows) {
+          const state = rotationState({
+            rotation_days: k.rotationDays,
+            rotated_at: k.rotatedAt ? k.rotatedAt.toISOString() : null,
+            created_at: k.createdAt.toISOString(),
+            status: k.status,
+          });
+          if (!state.due || org.status === "suspended") continue;
+
           try {
-            if (k.organizations?.api_mode === "live") {
-              const { sepFetch } = await import("@/lib/sep-live.server");
-              await sepFetch(
-                `/api/v1/${k.organizations.sep_tenant_id}/admin/${k.module}/keys/${k.id}/versions`,
-                { method: "POST", body: {} },
+            if (
+              org.apiMode === "live" &&
+              org.sepTenantId &&
+              ["kas", "dke", "crypto", "kacls"].includes(k.module)
+            ) {
+              await kmaasCreateKeyVersion(
+                org.sepTenantId,
+                k.module as "kas" | "dke" | "crypto" | "kacls",
+                k.id,
               );
             }
-            const now = new Date().toISOString();
-            await supabaseAdmin
-              .from("sep_keys")
-              .update({ version_count: k.version_count + 1, rotated_at: now, updated_at: now })
-              .eq("id", k.id);
-            await supabaseAdmin.from("audit_log").insert({
-              org_id: k.org_id,
-              actor_id: null,
-              actor_email: "system",
+            const now = new Date();
+            await db
+              .update(sepKeys)
+              .set({
+                versionCount: k.versionCount + 1,
+                rotatedAt: now,
+                updatedAt: now,
+              })
+              .where(eq(sepKeys.id, k.id));
+            await db.insert(auditLog).values({
+              orgId: k.orgId,
+              actorId: null,
+              actorEmail: "system",
               action: "key.rotate.scheduled",
-              details: { key: k.display_name },
+              details: { key: k.displayName },
             });
             rotated++;
-          } catch (e) {
-            failures.push(k.id);
-            console.error("rotate failed", k.id, e);
+          } catch (error) {
+            failures++;
+            console.error("[RotateKeys] rotate failed:", k.id, error);
           }
         }
-        return Response.json({ rotated, failures: failures.length });
+
+        return Response.json({ rotated, failures });
       },
     },
   },

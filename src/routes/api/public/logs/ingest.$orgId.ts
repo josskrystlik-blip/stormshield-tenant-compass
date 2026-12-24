@@ -6,9 +6,8 @@ export const Route = createFileRoute("/api/public/logs/ingest/$orgId")({
   server: {
     handlers: {
       POST: async ({ request, params }) => {
-        const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-        const { ingestLogs } = await import("@/lib/log-ingest.server");
-        return ingestLogs(request, params.orgId, supabaseAdmin);
+        const { ingestLogsPg } = await import("@/lib/log-ingest-pg.server");
+        return ingestLogsPg(request, params.orgId);
       },
     },
   },

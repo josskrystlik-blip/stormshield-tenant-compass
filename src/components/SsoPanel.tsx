@@ -1,14 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { orgsQuery } from "@/lib/queries";
-import {
-  deleteSsoConnection,
-  deleteSsoMapping,
-  saveSsoConnection,
-  saveSsoMapping,
-} from "@/lib/sso.functions";
+import { consoleMutations, consoleOrgsQuery, consoleSsoQuery } from "@/lib/console-api";
+import type { ConsoleSsoMapping, OrgRole } from "@/lib/console-types";
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,22 +26,16 @@ import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
 
 const err = (e: unknown) => toast.error(e instanceof Error ? e.message : String(e));
-type Role = "admin" | "operator" | "viewer" | "auditor";
 
 export function SsoPanel({ orgId }: { orgId: string }) {
   const { t } = useT();
   const qc = useQueryClient();
-  const save = useServerFn(saveSsoConnection);
-  const del = useServerFn(deleteSsoConnection);
-  const { data: conns = [] } = useQuery({
-    queryKey: ["sso", orgId],
-    queryFn: async () =>
-      (await supabase.from("sso_connections").select("*").eq("org_id", orgId).order("created_at"))
-        .data ?? [],
-  });
+  const { data } = useQuery(consoleSsoQuery(orgId));
+  const conns = data?.connections ?? [];
+  const allMappings = data?.mappings ?? [];
   const [provider, setProvider] = useState<"microsoft" | "okta">("microsoft");
   const [domain, setDomain] = useState("");
-  const refresh = () => qc.invalidateQueries({ queryKey: ["sso", orgId] });
+  const refresh = () => qc.invalidateQueries({ queryKey: ["console", "sso", orgId] });
 
   return (
     <div className="space-y-6">
@@ -58,7 +45,7 @@ export function SsoPanel({ orgId }: { orgId: string }) {
         onSubmit={async (e) => {
           e.preventDefault();
           try {
-            await save({ data: { orgId, provider, domain, enabled: true } });
+            await consoleMutations.saveSsoConnection(orgId, provider, domain, true);
             setDomain("");
             toast.success(t("saved"));
             refresh();
@@ -69,7 +56,7 @@ export function SsoPanel({ orgId }: { orgId: string }) {
       >
         <div className="space-y-1.5">
           <Label>{t("ssoProvider")}</Label>
-          <Select value={provider} onValueChange={(v) => setProvider(v as any)}>
+          <Select value={provider} onValueChange={(v) => setProvider(v as "microsoft" | "okta")}>
             <SelectTrigger className="w-44">
               <SelectValue />
             </SelectTrigger>
@@ -92,7 +79,7 @@ export function SsoPanel({ orgId }: { orgId: string }) {
         <Button type="submit">{t("ssoAdd")}</Button>
       </form>
       {conns.length === 0 && <p className="text-sm text-muted-foreground">{t("ssoNone")}</p>}
-      {conns.map((c: any) => (
+      {conns.map((c) => (
         <div key={c.id} className="space-y-4 rounded-lg border bg-card p-4">
           <div className="grid min-w-0 gap-3 sm:flex sm:items-center sm:justify-between">
             <div className="min-w-0">
@@ -109,9 +96,7 @@ export function SsoPanel({ orgId }: { orgId: string }) {
                 checked={c.enabled}
                 onCheckedChange={async (v) => {
                   try {
-                    await save({
-                      data: { orgId, provider: c.provider, domain: c.email_domain, enabled: v },
-                    });
+                    await consoleMutations.saveSsoConnection(orgId, c.provider, c.email_domain, v);
                     refresh();
                   } catch (x) {
                     err(x);
@@ -123,9 +108,9 @@ export function SsoPanel({ orgId }: { orgId: string }) {
                 size="icon"
                 aria-label={t("delete")}
                 onClick={async () => {
-                  if (!confirm(t("ssoDeleteConfirm"))) return;
+                  if (!window.confirm(t("ssoDeleteConfirm"))) return;
                   try {
-                    await del({ data: { orgId, connectionId: c.id } });
+                    await consoleMutations.deleteSsoConnection(orgId, c.id);
                     refresh();
                   } catch (x) {
                     err(x);
@@ -136,30 +121,31 @@ export function SsoPanel({ orgId }: { orgId: string }) {
               </Button>
             </div>
           </div>
-          <Mappings orgId={orgId} connectionId={c.id} />
+          <Mappings
+            orgId={orgId}
+            connectionId={c.id}
+            rows={allMappings.filter((m) => m.connection_id === c.id)}
+            onChanged={refresh}
+          />
         </div>
       ))}
     </div>
   );
 }
 
-function Mappings({ orgId, connectionId }: { orgId: string; connectionId: string }) {
+function Mappings({
+  orgId,
+  connectionId,
+  rows,
+  onChanged,
+}: {
+  orgId: string;
+  connectionId: string;
+  rows: ConsoleSsoMapping[];
+  onChanged: () => void;
+}) {
   const { t } = useT();
-  const qc = useQueryClient();
-  const save = useServerFn(saveSsoMapping);
-  const del = useServerFn(deleteSsoMapping);
-  const { data: orgs = [] } = useQuery(orgsQuery);
-  const { data: rows = [] } = useQuery({
-    queryKey: ["sso-map", connectionId],
-    queryFn: async () =>
-      (
-        await supabase
-          .from("sso_group_mappings")
-          .select("*")
-          .eq("connection_id", connectionId)
-          .order("group_name")
-      ).data ?? [],
-  });
+  const { data: orgs = [] } = useQuery(consoleOrgsQuery);
   const subtree = new Set([orgId]);
   for (let grew = true; grew;) {
     grew = false;
@@ -171,12 +157,11 @@ function Mappings({ orgId, connectionId }: { orgId: string; connectionId: string
   }
   const targets = orgs.filter((o) => subtree.has(o.id));
   const name = (id: string) => orgs.find((o) => o.id === id)?.name ?? id;
-  const [f, setF] = useState<{ group: string; target: string; role: Role }>({
+  const [f, setF] = useState<{ group: string; target: string; role: OrgRole }>({
     group: "",
     target: orgId,
     role: "viewer",
   });
-  const refresh = () => qc.invalidateQueries({ queryKey: ["sso-map", connectionId] });
 
   return (
     <div className="space-y-3">
@@ -186,11 +171,9 @@ function Mappings({ orgId, connectionId }: { orgId: string; connectionId: string
         onSubmit={async (e) => {
           e.preventDefault();
           try {
-            await save({
-              data: { orgId, connectionId, group: f.group, targetOrgId: f.target, role: f.role },
-            });
+            await consoleMutations.saveSsoMapping(orgId, connectionId, f.group, f.target, f.role);
             setF({ ...f, group: "" });
-            refresh();
+            onChanged();
           } catch (x) {
             err(x);
           }
@@ -225,12 +208,12 @@ function Mappings({ orgId, connectionId }: { orgId: string; connectionId: string
         </div>
         <div className="space-y-1">
           <Label className="text-xs">{t("role")}</Label>
-          <Select value={f.role} onValueChange={(v) => setF({ ...f, role: v as Role })}>
+          <Select value={f.role} onValueChange={(v) => setF({ ...f, role: v as OrgRole })}>
             <SelectTrigger className="w-32">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {(["admin", "operator", "auditor", "viewer"] as Role[]).map((r) => (
+              {(["admin", "operator", "auditor", "viewer"] as OrgRole[]).map((r) => (
                 <SelectItem key={r} value={r}>
                   {t(r)}
                 </SelectItem>
@@ -254,7 +237,7 @@ function Mappings({ orgId, connectionId }: { orgId: string; connectionId: string
               </TableRow>
             </TableHeader>
             <TableBody>
-              {rows.map((r: any) => (
+              {rows.map((r) => (
                 <TableRow key={r.id}>
                   <TableCell className="font-mono text-xs">{r.group_name}</TableCell>
                   <TableCell>{name(r.target_org_id)}</TableCell>
@@ -266,8 +249,8 @@ function Mappings({ orgId, connectionId }: { orgId: string; connectionId: string
                       aria-label={t("delete")}
                       onClick={async () => {
                         try {
-                          await del({ data: { orgId, mappingId: r.id } });
-                          refresh();
+                          await consoleMutations.deleteSsoMapping(orgId, r.id);
+                          onChanged();
                         } catch (x) {
                           err(x);
                         }

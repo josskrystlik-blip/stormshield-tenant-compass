@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { usageQuery } from "@/lib/queries";
+import { consoleUsageQuery } from "@/lib/console-api";
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Download } from "lucide-react";
@@ -17,7 +17,10 @@ export function UsagePanel({ orgIds, compact = false }: { orgIds: string[]; comp
     data = [],
     error,
     isPending,
-  } = useQuery({ ...usageQuery(orgIds, history ? undefined : day), enabled: orgIds.length > 0 });
+  } = useQuery({
+    ...consoleUsageQuery(orgIds, history ? undefined : day),
+    enabled: orgIds.length > 0,
+  });
   const summary = useMemo(() => summarizeUsage(data), [data]);
   const daily = useMemo(() => {
     const days = new Map<string, number>();

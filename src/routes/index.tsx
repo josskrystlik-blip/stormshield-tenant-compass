@@ -1,9 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/Logo";
 import { LangSwitch } from "@/components/LangSwitch";
 import { useT } from "@/lib/i18n";
-import { Building2, KeyRound, Activity, ShieldCheck } from "lucide-react";
+import { useAuthMode } from "@/lib/auth-mode";
+import { Building2, KeyRound, Activity, ShieldCheck, Play } from "lucide-react";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -28,6 +29,8 @@ export const Route = createFileRoute("/")({
 
 function Index() {
   const { t, lang } = useT();
+  const navigate = useNavigate();
+  const { enterDemo } = useAuthMode();
   const features =
     lang === "fr"
       ? [
@@ -62,13 +65,24 @@ function Index() {
             {t("tagline")}
           </h1>
           <p className="mt-6 max-w-2xl text-lg">{t("heroText")}</p>
-          <div className="mt-10">
+          <div className="mt-10 flex flex-wrap items-center gap-3">
             <Button
               asChild
               size="lg"
               className="bg-accent text-accent-foreground hover:bg-accent/90"
             >
               <Link to="/auth">{t("signIn")}</Link>
+            </Button>
+            <Button
+              size="lg"
+              variant="secondary"
+              onClick={() => {
+                enterDemo();
+                navigate({ to: "/dashboard" });
+              }}
+            >
+              <Play className="h-4 w-4" />
+              {t("tryDemo")}
             </Button>
           </div>
           <div className="mt-24 grid gap-px overflow-hidden rounded-lg border border-sidebar-border bg-sidebar-border md:grid-cols-4">
