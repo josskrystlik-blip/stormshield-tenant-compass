@@ -10,6 +10,7 @@ import {
   consoleMembersQuery,
   consoleMonthlyOpsQuery,
   consoleMutations,
+  consoleOrgKmaasInfoQuery,
   consoleOrgQuery,
   consoleOrgsQuery,
   consoleSiemQuery,
@@ -48,11 +49,22 @@ import {
 } from "@/components/ui/dialog";
 import { OrgBadge } from "@/components/OrgBadge";
 import { QuotaBadge, QuotaBar } from "@/components/QuotaBadge";
+import { GeoFlowMap } from "@/components/GeoFlowMap";
 import { UsagePanel } from "@/components/UsagePanel";
 import { CreateOrgDialog } from "@/components/CreateOrgDialog";
 import { SsoPanel } from "@/components/SsoPanel";
 import { toast } from "sonner";
-import { Copy, KeyRound, Pencil, RefreshCw, RotateCw, Send, Trash2, UserMinus } from "lucide-react";
+import {
+  Copy,
+  KeyRound,
+  Lock,
+  Pencil,
+  RefreshCw,
+  RotateCw,
+  Send,
+  Trash2,
+  UserMinus,
+} from "lucide-react";
 import { expiryState, healthState } from "@/lib/tenant-lifecycle";
 import { quotaState } from "@/lib/quota-rules";
 import { auditToCsv, filterAudit, ROTATION_CHOICES, rotationState } from "@/lib/security-rules";
@@ -160,6 +172,7 @@ function OrgPage() {
           {isCustomer && <TabsTrigger value="keys">{t("keys")}</TabsTrigger>}
           {isCustomer && <TabsTrigger value="config">{t("config")}</TabsTrigger>}
           {isCustomer && <TabsTrigger value="health">{t("health")}</TabsTrigger>}
+          <TabsTrigger value="origins">{t("geoMapTab")}</TabsTrigger>
           <TabsTrigger value="usage">{t("usage")}</TabsTrigger>
           {isCustomer && <TabsTrigger value="siem">{t("siem")}</TabsTrigger>}
           <TabsTrigger value="users">{t("users")}</TabsTrigger>
@@ -187,6 +200,20 @@ function OrgPage() {
             <Health orgId={orgId} />
           </TabsContent>
         )}
+        <TabsContent value="origins">
+          <GeoFlowMap
+            orgIds={scopeIds}
+            scopeLabel={org.name}
+            customers={
+              isCustomer
+                ? []
+                : orgs
+                    .filter((o) => scopeIds.includes(o.id))
+                    .sort((a, b) => a.name.localeCompare(b.name))
+                    .map((o) => ({ id: o.id, name: o.name }))
+            }
+          />
+        </TabsContent>
         <TabsContent value="usage">
           <UsagePanel orgIds={scopeIds} />
         </TabsContent>
@@ -874,6 +901,7 @@ function Config({ orgId, canManage }: { orgId: string; canManage: boolean }) {
     ...consoleIngestTokenQuery(orgId),
     enabled: canManage,
   });
+  const { data: kmaasInfo } = useQuery(consoleOrgKmaasInfoQuery(orgId));
   const { t } = useT();
   const qc = useQueryClient();
   const { data: confs = [] } = useQuery(consoleConfigsQuery(orgId));
@@ -883,6 +911,55 @@ function Config({ orgId, canManage }: { orgId: string; canManage: boolean }) {
       : "";
   return (
     <div className="space-y-4">
+      <div className="space-y-3 rounded-lg border bg-card p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Lock className="h-4 w-4 text-muted-foreground" />
+            <h3 className="text-sm font-semibold">{t("kmaasTenantCardTitle")}</h3>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{t("kmaasReadOnlyBadge")}</Badge>
+            {kmaasInfo && (
+              <Badge variant={kmaasInfo.apiMode === "live" ? "default" : "secondary"}>
+                {kmaasInfo.apiMode === "live" ? t("live") : t("mock")}
+              </Badge>
+            )}
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">{t("kmaasTenantCardDesc")}</p>
+        <div className="space-y-3 pt-1">
+          <div>
+            <Label>{t("sepTenant")}</Label>
+            {kmaasInfo?.sepTenantId ? (
+              <CopyField value={kmaasInfo.sepTenantId} />
+            ) : (
+              <div className="mt-1 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                {t("kmaasNotProvisioned")}
+              </div>
+            )}
+          </div>
+          <div>
+            <Label>{t("kmaasBaseUrl")}</Label>
+            {kmaasInfo?.apiBaseUrl ? (
+              <CopyField value={kmaasInfo.apiBaseUrl} />
+            ) : (
+              <div className="mt-1 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                {t("kmaasPendingServerConfig")}
+              </div>
+            )}
+          </div>
+          <div>
+            <Label>{t("kmaasTenantEndpoint")}</Label>
+            {kmaasInfo?.tenantUrl ? (
+              <CopyField value={kmaasInfo.tenantUrl} />
+            ) : (
+              <div className="mt-1 rounded-md border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                {!kmaasInfo?.sepTenantId ? t("kmaasNotProvisioned") : t("kmaasPendingServerConfig")}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
       <div className="space-y-3 rounded-lg border bg-card p-4">
         <div>
           <Label>{t("ingestUrl")}</Label>

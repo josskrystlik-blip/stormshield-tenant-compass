@@ -47,6 +47,8 @@ const bodySchema = z.discriminatedUnion("action", [
   }),
   z.object({ action: z.literal("keys.list"), orgId: uuidSchema }),
   z.object({ action: z.literal("keys.sync"), orgId: uuidSchema }),
+  z.object({ action: z.literal("kmaas.config_status") }),
+  z.object({ action: z.literal("org.kmaas_info"), orgId: uuidSchema }),
   z.object({ action: z.literal("kmaas.health"), orgId: uuidSchema }),
   z.object({ action: z.literal("kmaas.status"), orgId: uuidSchema }),
   z.object({ action: z.literal("kmaas.certs"), orgId: uuidSchema }),
@@ -79,7 +81,7 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("config.save"),
     orgId: uuidSchema,
     module: configModuleSchema,
-    config: z.record(z.unknown()),
+    config: z.record(z.string(), z.unknown()),
   }),
   z.object({ action: z.literal("ingest.get"), orgId: uuidSchema }),
   z.object({ action: z.literal("ingest.rotate"), orgId: uuidSchema }),
@@ -90,6 +92,11 @@ const bodySchema = z.discriminatedUnion("action", [
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/)
       .optional(),
+  }),
+  z.object({
+    action: z.literal("usage.geo"),
+    orgIds: z.array(uuidSchema).max(500),
+    days: z.number().int().min(1).max(90).optional(),
   }),
   z.object({
     action: z.literal("usage.monthly"),
@@ -178,6 +185,17 @@ const bodySchema = z.discriminatedUnion("action", [
     action: z.literal("sso.mapping.delete"),
     orgId: uuidSchema,
     mappingId: uuidSchema,
+  }),
+  z.object({ action: z.literal("wizard.briefing") }),
+  z.object({
+    action: z.literal("wizard.state_update"),
+    completeOnboarding: z.boolean().optional(),
+    resetOnboarding: z.boolean().optional(),
+    onboardingStep: z.number().int().min(0).max(2).optional(),
+    snoozeAlertId: z.string().trim().min(1).max(240).optional(),
+    snoozeHours: z.number().int().min(1).max(720).optional(),
+    clearSnoozes: z.boolean().optional(),
+    markBriefingSeen: z.boolean().optional(),
   }),
 ]);
 
@@ -364,6 +382,29 @@ export const Route = createFileRoute("/api/console/action")({
               const keys = await dbApi.getOrgKeysInDb(input.orgId);
               return Response.json({ mode: "live", ...stats, keys });
             }
+            case "kmaas.config_status": {
+              if (!(await dbApi.isPlatformAdmin(user.uid))) return forbiddenResponse();
+              const sepLive = await import("@/lib/sep-live.server");
+              return Response.json({
+                mode: "server",
+                ...sepLive.getLiveSepConfigStatus(),
+              });
+            }
+            case "org.kmaas_info": {
+              if (!(await dbApi.canViewOrg(user.uid, input.orgId))) return forbiddenResponse();
+              const org = await dbApi.getOrgByIdInDb(input.orgId);
+              if (!org) return Response.json({ error: "Not found" }, { status: 404 });
+              const sepLive = await import("@/lib/sep-live.server");
+              const status = sepLive.getLiveSepConfigStatus();
+              return Response.json({
+                mode: "server",
+                sepTenantId: org.sep_tenant_id,
+                apiMode: org.api_mode,
+                apiBaseUrl: status.apiBaseUrl,
+                tenantUrl: sepLive.buildKmaasTenantUrl(status.apiBaseUrl, org.sep_tenant_id),
+                serverConfigured: status.configured,
+              });
+            }
             case "kmaas.health": {
               if (!(await dbApi.canViewOrg(user.uid, input.orgId))) return forbiddenResponse();
               const org = await dbApi.getOrgByIdInDb(input.orgId);
@@ -534,6 +575,15 @@ export const Route = createFileRoute("/api/console/action")({
               );
               const allowed = input.orgIds.filter((id) => visible.has(id));
               return Response.json({ usage: await dbApi.getUsageInDb(allowed, input.day) });
+            }
+            case "usage.geo": {
+              const visible = new Set(
+                (await dbApi.getVisibleOrgsForUser(user.uid)).map((o) => o.id),
+              );
+              const allowed = input.orgIds.filter((id) => visible.has(id));
+              return Response.json({
+                usage: await dbApi.getGeoUsageInDb(allowed, input.days ?? 30),
+              });
             }
             case "usage.monthly": {
               const visible = new Set(
@@ -760,6 +810,36 @@ export const Route = createFileRoute("/api/console/action")({
                   input.mappingId,
                 ),
               );
+            }
+            case "wizard.briefing": {
+              const sepLive = await import("@/lib/sep-live.server");
+              const briefing = await dbApi.getWizardBriefingInDb(
+                user.uid,
+                sepLive.isLiveSepConfigured(),
+              );
+              return Response.json({ briefing });
+            }
+            case "wizard.state_update": {
+              const state = await dbApi.updateUserWizardStateInDb(user.uid, {
+                ...(input.completeOnboarding !== undefined
+                  ? { completeOnboarding: input.completeOnboarding }
+                  : {}),
+                ...(input.resetOnboarding !== undefined
+                  ? { resetOnboarding: input.resetOnboarding }
+                  : {}),
+                ...(input.onboardingStep !== undefined
+                  ? { onboardingStep: input.onboardingStep }
+                  : {}),
+                ...(input.snoozeAlertId !== undefined
+                  ? { snoozeAlertId: input.snoozeAlertId }
+                  : {}),
+                ...(input.snoozeHours !== undefined ? { snoozeHours: input.snoozeHours } : {}),
+                ...(input.clearSnoozes !== undefined ? { clearSnoozes: input.clearSnoozes } : {}),
+                ...(input.markBriefingSeen !== undefined
+                  ? { markBriefingSeen: input.markBriefingSeen }
+                  : {}),
+              });
+              return Response.json({ state });
             }
           }
         } catch (error) {

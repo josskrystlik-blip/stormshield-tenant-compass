@@ -3,6 +3,8 @@ import { and, eq, lt, sql } from "drizzle-orm";
 import { db } from "../db/index.ts";
 import { organizations, siemDestinations, usageCounters, usageReceipts } from "../db/schema.ts";
 import { MAX_LOG_BYTES, normalizeLogBatch, parseLogBatch } from "./log-statistics.ts";
+import { extractClientIpFromLog } from "./geo-origins.ts";
+import { resolveCountryFromIp } from "./geo-origins.server.ts";
 import { forwardToSiem, isSafeHttpsUrl } from "./siem.server.ts";
 
 const RECEIPT_TTL_MS = 48 * 60 * 60 * 1000;
@@ -97,6 +99,14 @@ export async function ingestLogsPg(request: Request, orgId: string): Promise<Res
     return new Response("Invalid logs or tenant mismatch", { status: 400 });
   }
 
+  // Resolve client IPs strictly in memory to ISO country codes; raw IPs are never stored.
+  const eventCountries: (string | null)[] = await Promise.all(
+    items.map(async (log) => {
+      const ip = extractClientIpFromLog(log);
+      return ip ? resolveCountryFromIp(ip) : null;
+    }),
+  );
+
   // Read enabled destinations before committing counters so transient DB failures remain retryable.
   let dests: (typeof siemDestinations.$inferSelect)[];
   try {
@@ -119,7 +129,9 @@ export async function ingestLogsPg(request: Request, orgId: string): Promise<Res
         .delete(usageReceipts)
         .where(and(eq(usageReceipts.orgId, org.id), lt(usageReceipts.expiresAt, now)));
 
-      for (const evt of events) {
+      for (let i = 0; i < events.length; i++) {
+        const evt = events[i]!;
+        const country = eventCountries[i] ?? null;
         const bucket = hourBucketUtc(evt.occurred_at);
         const insertedLog = await tx
           .insert(usageReceipts)
@@ -159,6 +171,35 @@ export async function ingestLogsPg(request: Request, orgId: string): Promise<Res
                 lastReceivedAt: now,
               },
             });
+
+          if (country) {
+            await tx
+              .insert(usageCounters)
+              .values({
+                orgId: org.id,
+                bucket,
+                module: country,
+                operation: evt.module,
+                outcome: evt.outcome,
+                metric: "geo",
+                count: 1,
+                lastReceivedAt: now,
+              })
+              .onConflictDoUpdate({
+                target: [
+                  usageCounters.orgId,
+                  usageCounters.bucket,
+                  usageCounters.module,
+                  usageCounters.operation,
+                  usageCounters.outcome,
+                  usageCounters.metric,
+                ],
+                set: {
+                  count: sql`${usageCounters.count} + 1`,
+                  lastReceivedAt: now,
+                },
+              });
+          }
         }
 
         if (evt.operation_fingerprint) {

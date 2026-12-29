@@ -16,6 +16,11 @@ import {
 } from "./schema.ts";
 import { extendedExpiry } from "../lib/tenant-lifecycle.ts";
 import { monthRangeForKey } from "../lib/quota-rules.ts";
+import {
+  computeWizardBriefing,
+  normalizeWizardState,
+  type WizardBriefingResult,
+} from "../lib/wizard-rules.ts";
 import type {
   ApiMode,
   ConsoleAuditRow,
@@ -29,6 +34,7 @@ import type {
   ConsoleSsoMapping,
   OrgKind,
   OrgRole,
+  UserWizardState,
 } from "../lib/console-types.ts";
 import type { UsageCounter } from "../lib/log-statistics.ts";
 
@@ -353,6 +359,16 @@ export async function isOrgAdmin(uid: string, orgId: string): Promise<boolean> {
 export async function isOrgAuditor(uid: string, orgId: string): Promise<boolean> {
   const roles = await getRolesForOrg(uid, orgId);
   return roles.includes("admin") || roles.includes("auditor");
+}
+
+export async function isPlatformAdmin(uid: string): Promise<boolean> {
+  try {
+    const [all, userMems] = await Promise.all([getAllOrgsRaw(), getUserMemberships(uid)]);
+    const platformIds = new Set(all.filter((o) => o.kind === "platform").map((o) => o.id));
+    return userMems.some((m) => m.role === "admin" && platformIds.has(m.org_id));
+  } catch (error) {
+    throw sanitizeError("isPlatformAdmin", error);
+  }
 }
 
 async function writeAudit(
@@ -772,6 +788,29 @@ export async function getUsageInDb(orgIds: string[], day?: string): Promise<Usag
     return rows.map(mapUsage);
   } catch (error) {
     throw sanitizeError("getUsageInDb", error);
+  }
+}
+
+export async function getGeoUsageInDb(orgIds: string[], days: number): Promise<UsageCounter[]> {
+  if (!orgIds.length) return [];
+  try {
+    const endMs = Date.now();
+    const startMs = endMs - Math.max(1, Math.min(days, 90)) * 86400000;
+    const rows = await db
+      .select()
+      .from(usageCounters)
+      .where(
+        and(
+          inArray(usageCounters.orgId, orgIds),
+          eq(usageCounters.metric, "geo"),
+          gte(usageCounters.bucket, new Date(startMs)),
+          lt(usageCounters.bucket, new Date(endMs)),
+        ),
+      )
+      .orderBy(usageCounters.bucket);
+    return rows.map(mapUsage);
+  } catch (error) {
+    throw sanitizeError("getGeoUsageInDb", error);
   }
 }
 
@@ -1347,5 +1386,142 @@ export async function deleteSsoMappingInDb(
     return { ok: true };
   } catch (error) {
     throw sanitizeError("deleteSsoMappingInDb", error);
+  }
+}
+
+export interface WizardStatePatch {
+  completeOnboarding?: boolean;
+  resetOnboarding?: boolean;
+  onboardingStep?: number;
+  snoozeAlertId?: string;
+  snoozeHours?: number;
+  clearSnoozes?: boolean;
+  markBriefingSeen?: boolean;
+}
+
+export function applyWizardStatePatch(
+  current: Partial<UserWizardState> | null | undefined,
+  patch: WizardStatePatch,
+  now = Date.now(),
+): UserWizardState {
+  const next = normalizeWizardState(current);
+  const dismissed = { ...next.dismissedAlerts };
+
+  // Prune already-expired snoozes while keeping active ones
+  for (const [k, until] of Object.entries(dismissed)) {
+    const ts = Date.parse(until);
+    if (!Number.isFinite(ts) || ts <= now) delete dismissed[k];
+  }
+
+  if (patch.clearSnoozes) {
+    for (const k of Object.keys(dismissed)) delete dismissed[k];
+  }
+  if (patch.snoozeAlertId) {
+    const hours = Math.max(1, Math.min(patch.snoozeHours ?? 24, 720));
+    dismissed[patch.snoozeAlertId] = new Date(now + hours * 3600000).toISOString();
+  }
+  if (patch.onboardingStep !== undefined) {
+    next.onboardingStep = Math.max(0, Math.min(2, Math.floor(patch.onboardingStep)));
+  }
+  if (patch.completeOnboarding) {
+    next.onboardingCompletedAt = new Date(now).toISOString();
+    next.onboardingStep = 2;
+  }
+  if (patch.resetOnboarding) {
+    next.onboardingCompletedAt = null;
+    next.onboardingStep = 0;
+  }
+  if (patch.markBriefingSeen) {
+    next.lastBriefingSeenAt = new Date(now).toISOString();
+  }
+
+  return {
+    onboardingCompletedAt: next.onboardingCompletedAt,
+    onboardingStep: next.onboardingStep,
+    dismissedAlerts: dismissed,
+    lastBriefingSeenAt: next.lastBriefingSeenAt,
+  };
+}
+
+export async function getUserWizardStateInDb(uid: string): Promise<UserWizardState> {
+  try {
+    const [row] = await db
+      .select({ wizardState: users.wizardState })
+      .from(users)
+      .where(eq(users.uid, uid))
+      .limit(1);
+    return normalizeWizardState(row?.wizardState);
+  } catch (error) {
+    throw sanitizeError("getUserWizardStateInDb", error);
+  }
+}
+
+export async function updateUserWizardStateInDb(
+  uid: string,
+  patch: WizardStatePatch,
+): Promise<UserWizardState> {
+  try {
+    const current = await getUserWizardStateInDb(uid);
+    const updated = applyWizardStatePatch(current, patch);
+    await db.update(users).set({ wizardState: updated }).where(eq(users.uid, uid));
+    return updated;
+  } catch (error) {
+    throw sanitizeError("updateUserWizardStateInDb", error);
+  }
+}
+
+export async function getWizardBriefingInDb(
+  uid: string,
+  kmaasConfigured: boolean,
+): Promise<WizardBriefingResult> {
+  try {
+    const [visibleOrgs, membershipsList, wizardState] = await Promise.all([
+      getVisibleOrgsForUser(uid),
+      getUserMemberships(uid),
+      getUserWizardStateInDb(uid),
+    ]);
+
+    const customerIds = visibleOrgs
+      .filter((o) => o.kind === "customer" && !o.is_demo)
+      .map((o) => o.id);
+
+    const [monthlyOpsByOrg, keyRows, siemRows, lastLogRows] =
+      customerIds.length > 0
+        ? await Promise.all([
+            getMonthlyOpsByOrgInDb(customerIds),
+            db.select().from(sepKeys).where(inArray(sepKeys.orgId, customerIds)),
+            db.select().from(siemDestinations).where(inArray(siemDestinations.orgId, customerIds)),
+            db
+              .select({
+                orgId: usageCounters.orgId,
+                lastAt: sql<string | null>`max(${usageCounters.lastReceivedAt})::text`,
+              })
+              .from(usageCounters)
+              .where(inArray(usageCounters.orgId, customerIds))
+              .groupBy(usageCounters.orgId),
+          ])
+        : [{}, [], [], []];
+
+    const lastLogByOrg: Record<string, string | null> = {};
+    for (const r of lastLogRows) {
+      if (r.lastAt) {
+        const dt = new Date(r.lastAt);
+        lastLogByOrg[r.orgId] = Number.isNaN(dt.getTime()) ? null : dt.toISOString();
+      }
+    }
+
+    return computeWizardBriefing({
+      orgs: visibleOrgs,
+      memberships: membershipsList,
+      monthlyOpsByOrg,
+      keys: keyRows.map(mapKey),
+      siem: siemRows.map(mapSiem),
+      lastLogByOrg,
+      kmaasConfigured,
+      isDemoMode: false,
+      wizardState,
+    });
+  } catch (error) {
+    throw sanitizeError("getWizardBriefingInDb", error);
   }
 }

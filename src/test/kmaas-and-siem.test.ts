@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isSafeHttpsUrl } from "@/lib/siem.server";
-import { kmaasCreateKeyVersion } from "@/lib/sep-live.server";
+import {
+  buildKmaasTenantUrl,
+  getLiveSepConfigStatus,
+  kmaasCreateKeyVersion,
+} from "@/lib/sep-live.server";
 
 describe("isSafeHttpsUrl", () => {
   it("allows public HTTPS endpoints", () => {
@@ -64,5 +68,64 @@ describe("kmaasCreateKeyVersion prefix toggle", () => {
       "https://cse.example.com/tenant-1/admin/dke/keys/key%2F42/versions",
       expect.objectContaining({ method: "POST" }),
     );
+  });
+});
+
+describe("getLiveSepConfigStatus & buildKmaasTenantUrl", () => {
+  const originalEnv = { ...process.env };
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  it("sanitizes SEP_API_URL and never leaks credential values", () => {
+    process.env["SEP_API_URL"] = "https://secret-user:secret-pass@cse.mysds.io/gw/?token=abc#frag";
+    process.env["SEP_API_KEY_NAME"] = "super-secret-name";
+    process.env["SEP_API_KEY_VALUE"] = "super-secret-value";
+    process.env["SEP_KEY_VERSION_NO_PREFIX"] = "true";
+
+    const status = getLiveSepConfigStatus();
+    expect(status).toEqual({
+      configured: true,
+      apiUrlConfigured: true,
+      apiKeyNameConfigured: true,
+      apiKeyValueConfigured: true,
+      apiBaseUrl: "https://cse.mysds.io/gw",
+      keyVersionNoPrefix: true,
+      authScheme: "basic",
+    });
+
+    const serialized = JSON.stringify(status);
+    expect(serialized).not.toContain("secret-user");
+    expect(serialized).not.toContain("secret-pass");
+    expect(serialized).not.toContain("token=abc");
+    expect(serialized).not.toContain("super-secret-name");
+    expect(serialized).not.toContain("super-secret-value");
+  });
+
+  it("reports missing or invalid configuration accurately", () => {
+    process.env["SEP_API_URL"] = "ftp://invalid.example.com";
+    process.env["SEP_API_KEY_NAME"] = "   ";
+    delete process.env["SEP_API_KEY_VALUE"];
+    delete process.env["SEP_KEY_VERSION_NO_PREFIX"];
+
+    expect(getLiveSepConfigStatus()).toEqual({
+      configured: false,
+      apiUrlConfigured: false,
+      apiKeyNameConfigured: false,
+      apiKeyValueConfigured: false,
+      apiBaseUrl: null,
+      keyVersionNoPrefix: false,
+      authScheme: "basic",
+    });
+  });
+
+  it("builds encoded tenant URLs only when both base URL and tenant ID exist", () => {
+    expect(buildKmaasTenantUrl("https://cse.mysds.io/", "tenant/alpha")).toBe(
+      "https://cse.mysds.io/api/v1/tenant%2Falpha",
+    );
+    expect(buildKmaasTenantUrl(null, "tenant-1")).toBeNull();
+    expect(buildKmaasTenantUrl("https://cse.mysds.io", null)).toBeNull();
+    expect(buildKmaasTenantUrl("https://cse.mysds.io", "  ")).toBeNull();
   });
 });

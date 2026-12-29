@@ -108,3 +108,10 @@ export interface ConsoleMeResponse {
   user: ConsoleUser;
   memberships: { org_id: string; role: OrgRole }[];
 }
+
+export interface UserWizardState {
+  onboardingCompletedAt: string | null;
+  onboardingStep: number;
+  dismissedAlerts: Record<string, string>;
+  lastBriefingSeenAt: string | null;
+}

@@ -157,3 +157,68 @@
     background: var(--card);
   }
 }
+
+@keyframes geo-arc-dash {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes geo-radar-ring {
+  0% {
+    transform: scale(0.4);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+@keyframes geo-node-pulse {
+  0%,
+  100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.25);
+  }
+}
+
+.geo-arc-animated {
+  stroke-dasharray: 5 7;
+  animation: geo-arc-dash 2.2s linear infinite;
+}
+
+.geo-arc-paused {
+  stroke-dasharray: 5 7;
+}
+
+.geo-radar {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: geo-radar-ring 3s cubic-bezier(0.2, 0.6, 0.35, 1) infinite;
+}
+
+.geo-radar-delay {
+  animation-delay: 1.5s;
+}
+
+.geo-node-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: geo-node-pulse 2.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .geo-arc-animated,
+  .geo-radar,
+  .geo-node-pulse {
+    animation: none;
+  }
+}

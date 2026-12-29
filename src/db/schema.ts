@@ -10,11 +10,14 @@ import {
   uuid,
 } from "drizzle-orm/pg-core";
 
+import type { UserWizardState } from "../lib/console-types.ts";
+
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   uid: text("uid").notNull().unique(),
   email: text("email").notNull(),
   displayName: text("display_name"),
+  wizardState: jsonb("wizard_state").$type<Partial<UserWizardState>>().default({}).notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });
 

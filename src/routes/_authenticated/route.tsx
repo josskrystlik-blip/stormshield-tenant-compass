@@ -10,6 +10,7 @@ import { quotaState } from "@/lib/quota-rules";
 import { LayoutDashboard, Settings, LogOut, Building2, Menu, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { ConsoleWizardProvider } from "@/components/ConsoleWizards";
 
 export const Route = createFileRoute("/_authenticated")({
   ssr: false,
@@ -138,51 +139,58 @@ function Shell() {
   );
 
   return (
-    <div className="flex min-h-screen">
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-sidebar p-4 text-sidebar-foreground md:flex">
-        {navigation}
-      </aside>
-      <main className="min-w-0 flex-1">
-        <header className="mobile-header sticky top-0 z-40 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b bg-background px-4 py-3 md:hidden">
-          <Link to="/dashboard" className="min-w-0">
-            <Logo />
-          </Link>
-          <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="icon" className="shrink-0" aria-label={t("menu")}>
-                <Menu />
-              </Button>
-            </SheetTrigger>
-            <SheetContent
-              side="left"
-              aria-describedby={undefined}
-              className="mobile-navigation flex w-[min(88vw,22rem)] flex-col bg-sidebar p-4 text-sidebar-foreground"
-            >
-              <SheetTitle className="sr-only">{t("menu")}</SheetTitle>
-              {navigation}
-            </SheetContent>
-          </Sheet>
-        </header>
-        {mode === "demo" && (
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/40 bg-warning/15 px-4 py-2 text-xs sm:px-6">
-            <span>
-              <strong>{t("demoModeBanner")}</strong> {t("signInToPersist")}
-            </span>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="outline" className="h-7 text-xs" onClick={handleResetDemo}>
-                <RotateCcw className="h-3 w-3" />
-                {t("resetDemo")}
-              </Button>
-              <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={signOut}>
-                {t("exitDemo")}
-              </Button>
+    <ConsoleWizardProvider>
+      <div className="flex min-h-screen">
+        <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-sidebar p-4 text-sidebar-foreground md:flex">
+          {navigation}
+        </aside>
+        <main className="min-w-0 flex-1">
+          <header className="mobile-header sticky top-0 z-40 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b bg-background px-4 py-3 md:hidden">
+            <Link to="/dashboard" className="min-w-0">
+              <Logo />
+            </Link>
+            <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="outline" size="icon" className="shrink-0" aria-label={t("menu")}>
+                  <Menu />
+                </Button>
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                aria-describedby={undefined}
+                className="mobile-navigation flex w-[min(88vw,22rem)] flex-col bg-sidebar p-4 text-sidebar-foreground"
+              >
+                <SheetTitle className="sr-only">{t("menu")}</SheetTitle>
+                {navigation}
+              </SheetContent>
+            </Sheet>
+          </header>
+          {mode === "demo" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-warning/40 bg-warning/15 px-4 py-2 text-xs sm:px-6">
+              <span>
+                <strong>{t("demoModeBanner")}</strong> {t("signInToPersist")}
+              </span>
+              <div className="flex items-center gap-2">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={handleResetDemo}
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  {t("resetDemo")}
+                </Button>
+                <Button size="sm" variant="ghost" className="h-7 text-xs" onClick={signOut}>
+                  {t("exitDemo")}
+                </Button>
+              </div>
             </div>
+          )}
+          <div className="admin-content mx-auto max-w-6xl px-4 py-6 sm:p-6 md:p-10">
+            <Outlet />
           </div>
-        )}
-        <div className="admin-content mx-auto max-w-6xl px-4 py-6 sm:p-6 md:p-10">
-          <Outlet />
-        </div>
-      </main>
-    </div>
+        </main>
+      </div>
+    </ConsoleWizardProvider>
   );
 }

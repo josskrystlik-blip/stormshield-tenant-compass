@@ -9,6 +9,8 @@ import {
 } from "@/lib/console-api";
 import { useT } from "@/lib/i18n";
 import { CreateOrgDialog } from "@/components/CreateOrgDialog";
+import { useConsoleWizards } from "@/components/ConsoleWizards";
+import { GeoFlowMap } from "@/components/GeoFlowMap";
 import { MonthlyReportPanel } from "@/components/MonthlyReportPanel";
 import { OrgBadge } from "@/components/OrgBadge";
 import { QuotaBadge, QuotaBar } from "@/components/QuotaBadge";
@@ -28,7 +30,7 @@ import {
 } from "@/components/ui/table";
 import { quotaState, summarizePartnerQuotas } from "@/lib/quota-rules";
 import { expiryState } from "@/lib/tenant-lifecycle";
-import { Activity, AlertTriangle, RefreshCw, Search } from "lucide-react";
+import { Activity, AlertTriangle, Compass, RefreshCw, Search, ShieldAlert } from "lucide-react";
 
 export const Route = createFileRoute("/_authenticated/dashboard")({
   head: () => ({
@@ -49,6 +51,7 @@ type OrgFilter = "all" | "warning" | "exceeded" | "test" | "partners";
 function Dashboard() {
   const { t } = useT();
   const qc = useQueryClient();
+  const { briefing, openOnboarding, openBriefing } = useConsoleWizards();
   const { data: me } = useQuery(consoleMeQuery);
   const { data: allOrgs = [] } = useQuery(consoleOrgsQuery);
   const [search, setSearch] = useState("");
@@ -219,16 +222,54 @@ function Dashboard() {
             <Link
               to="/orgs/$orgId"
               params={{ orgId: demoOrg.id }}
-              className="text-sm text-primary hover:underline"
+              className="text-sm text-primary hover:underline whitespace-nowrap"
             >
               {t("viewDemo")}
             </Link>
           )}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => openOnboarding(0)}
+            className="whitespace-nowrap shrink-0"
+          >
+            <Compass className="h-4 w-4" />
+            {t("wizOnboardingLaunch")}
+          </Button>
           <CreateOrgDialog
             parents={parents.map((p) => ({ id: p.id, name: p.name, kind: p.kind }))}
           />
         </div>
       </div>
+
+      {briefing && briefing.activeItems.length > 0 && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card px-4 py-3.5 print:hidden">
+          <div className="flex min-w-0 items-center gap-3">
+            <ShieldAlert
+              className={`h-5 w-5 shrink-0 ${
+                briefing.summary.criticalCount > 0 ? "text-destructive" : "text-warning"
+              }`}
+            />
+            <div className="min-w-0">
+              <div className="text-sm font-medium">{t("wizBriefingTitle")}</div>
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {t("wizBriefingBannerText")
+                  .replace("{count}", String(briefing.summary.activeCount))
+                  .replace("{customers}", String(briefing.summary.impactedCustomersCount))
+                  .replace("{partners}", String(briefing.summary.impactedPartnersCount))}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={openBriefing}
+            className="whitespace-nowrap shrink-0"
+          >
+            {t("wizBriefingOpenBtn")}
+          </Button>
+        </section>
+      )}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-lg border bg-card p-4">
@@ -414,6 +455,13 @@ function Dashboard() {
           </div>
         </section>
       )}
+
+      <GeoFlowMap
+        orgIds={customerIds}
+        customers={[...customers]
+          .sort((a, b) => a.name.localeCompare(b.name))
+          .map((c) => ({ id: c.id, name: c.name }))}
+      />
 
       <UsagePanel orgIds={customerIds} compact />
 

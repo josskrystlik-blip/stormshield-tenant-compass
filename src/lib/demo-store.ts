@@ -12,9 +12,17 @@ import type {
   ConsoleUser,
   OrgKind,
   OrgRole,
+  UserWizardState,
 } from "./console-types.ts";
 import type { UsageCounter } from "./log-statistics.ts";
+import { monthRangeUtc } from "./quota-rules.ts";
 import { extendedExpiry } from "./tenant-lifecycle.ts";
+import {
+  computeWizardBriefing,
+  defaultWizardState,
+  normalizeWizardState,
+  type WizardBriefingResult,
+} from "./wizard-rules.ts";
 
 export interface DemoState {
   user: ConsoleUser;
@@ -29,6 +37,7 @@ export interface DemoState {
   ssoConnections: ConsoleSsoConnection[];
   ssoMappings: ConsoleSsoMapping[];
   ingestTokens: Record<string, string>;
+  wizardState: UserWizardState;
 }
 
 const DAY = 86400000;
@@ -103,6 +112,43 @@ function buildUsageCounters(
       count: Math.round(dayOps * 1.4),
       last_received_at: bucket,
     });
+  }
+  return rows;
+}
+
+function buildGeoCounters(
+  orgId: string,
+  module: string,
+  origins: { country: string; count: number; failureRate: number; daysAgo: number }[],
+  nowMs: number,
+): UsageCounter[] {
+  const rows: UsageCounter[] = [];
+  for (const o of origins) {
+    const bucket = new Date(nowMs - o.daysAgo * DAY - 2 * HOUR).toISOString();
+    const failures = Math.round(o.count * o.failureRate);
+    const successes = Math.max(0, o.count - failures);
+    rows.push({
+      org_id: orgId,
+      bucket,
+      module: o.country.toLowerCase(),
+      operation: module,
+      outcome: "success",
+      metric: "geo",
+      count: successes,
+      last_received_at: bucket,
+    });
+    if (failures > 0) {
+      rows.push({
+        org_id: orgId,
+        bucket,
+        module: o.country.toLowerCase(),
+        operation: module,
+        outcome: "failure",
+        metric: "geo",
+        count: failures,
+        last_received_at: bucket,
+      });
+    }
   }
   return rows;
 }
@@ -402,6 +448,79 @@ export function createInitialDemoState(): DemoState {
     ...buildUsageCounters(custB1, 34400, "kas", "unwrap", 0.03, now), // 86% of 40k -> WARNING
     ...buildUsageCounters(custB2, 8400, "dke", "decrypt", 0.01, now), // 28% of 30k -> OK
     ...buildUsageCounters(custC1, 11250, "kas", "wrap", 0.005, now), // 45% of 25k -> OK
+    ...buildGeoCounters(
+      custA1,
+      "kas",
+      [
+        { country: "FR", count: 21400, failureRate: 0.01, daysAgo: 0 },
+        { country: "CH", count: 10800, failureRate: 0.015, daysAgo: 0 },
+        { country: "DE", count: 8200, failureRate: 0.02, daysAgo: 1 },
+        { country: "US", count: 6400, failureRate: 0.04, daysAgo: 0 },
+        { country: "GB", count: 4100, failureRate: 0.018, daysAgo: 2 },
+        { country: "SG", count: 2100, failureRate: 0.06, daysAgo: 3 },
+        { country: "RU", count: 420, failureRate: 0.72, daysAgo: 0 },
+        { country: "CN", count: 310, failureRate: 0.31, daysAgo: 2 },
+      ],
+      now,
+    ),
+    ...buildGeoCounters(
+      custA2,
+      "crypto",
+      [
+        { country: "FR", count: 16200, failureRate: 0.008, daysAgo: 0 },
+        { country: "BE", count: 5900, failureRate: 0.01, daysAgo: 1 },
+        { country: "ES", count: 4300, failureRate: 0.012, daysAgo: 4 },
+        { country: "IT", count: 3100, failureRate: 0.02, daysAgo: 5 },
+        { country: "CA", count: 2400, failureRate: 0.015, daysAgo: 1 },
+        { country: "JP", count: 1700, failureRate: 0.025, daysAgo: 6 },
+      ],
+      now,
+    ),
+    ...buildGeoCounters(
+      custA3,
+      "kas",
+      [
+        { country: "FR", count: 2900, failureRate: 0.02, daysAgo: 0 },
+        { country: "MA", count: 820, failureRate: 0.03, daysAgo: 2 },
+        { country: "NL", count: 480, failureRate: 0.01, daysAgo: 4 },
+      ],
+      now,
+    ),
+    ...buildGeoCounters(
+      custB1,
+      "kas",
+      [
+        { country: "NO", count: 12800, failureRate: 0.018, daysAgo: 0 },
+        { country: "SE", count: 9400, failureRate: 0.022, daysAgo: 0 },
+        { country: "FI", count: 5200, failureRate: 0.015, daysAgo: 1 },
+        { country: "DK", count: 3900, failureRate: 0.02, daysAgo: 3 },
+        { country: "US", count: 2100, failureRate: 0.075, daysAgo: 1 },
+        { country: "BR", count: 1000, failureRate: 0.19, daysAgo: 5 },
+      ],
+      now,
+    ),
+    ...buildGeoCounters(
+      custB2,
+      "dke",
+      [
+        { country: "FR", count: 4900, failureRate: 0.01, daysAgo: 0 },
+        { country: "PL", count: 1850, failureRate: 0.02, daysAgo: 2 },
+        { country: "AE", count: 920, failureRate: 0.03, daysAgo: 4 },
+        { country: "ZA", count: 730, failureRate: 0.08, daysAgo: 10 },
+      ],
+      now,
+    ),
+    ...buildGeoCounters(
+      custC1,
+      "kas",
+      [
+        { country: "FR", count: 5200, failureRate: 0.005, daysAgo: 0 },
+        { country: "AU", count: 1450, failureRate: 0.02, daysAgo: 2 },
+        { country: "IN", count: 2100, failureRate: 0.06, daysAgo: 3 },
+        { country: "US", count: 2500, failureRate: 0.015, daysAgo: 1 },
+      ],
+      now,
+    ),
   ];
 
   const siem: ConsoleSiemDestination[] = [
@@ -511,6 +630,7 @@ export function createInitialDemoState(): DemoState {
       [custB2]: "demo-ingest-port-lille-8d1a",
       [custC1]: "demo-ingest-demo-tenant-0001",
     },
+    wizardState: defaultWizardState(),
   };
 }
 
@@ -1046,4 +1166,88 @@ export function demoDeleteSsoMapping(orgId: string, mappingId: string) {
   addDemoAudit(orgId, "sso.mapping_delete", { id: mappingId });
   emitDemoChange();
   return { ok: true };
+}
+
+export function demoGetWizardBriefing(): WizardBriefingResult {
+  const s = getDemoState();
+  const now = Date.now();
+  const range = monthRangeUtc(now);
+  const startMs = Date.parse(range.start);
+  const endMs = Date.parse(range.end);
+  const monthlyOpsByOrg: Record<string, number> = {};
+  const lastLogByOrg: Record<string, string | null> = {};
+
+  for (const u of s.usage) {
+    if (u.metric === "operations") {
+      const t = Date.parse(u.bucket);
+      if (t >= startMs && t < endMs) {
+        monthlyOpsByOrg[u.org_id] = (monthlyOpsByOrg[u.org_id] ?? 0) + u.count;
+      }
+    }
+    const prev = lastLogByOrg[u.org_id];
+    if (!prev || Date.parse(u.last_received_at) > Date.parse(prev)) {
+      lastLogByOrg[u.org_id] = u.last_received_at;
+    }
+  }
+
+  return computeWizardBriefing({
+    orgs: s.orgs,
+    memberships: s.memberships
+      .filter((m) => m.user_id === s.user.uid)
+      .map((m) => ({ org_id: m.org_id, role: m.role })),
+    monthlyOpsByOrg,
+    keys: s.keys,
+    siem: s.siem,
+    lastLogByOrg,
+    kmaasConfigured: true,
+    isDemoMode: true,
+    wizardState: s.wizardState,
+    now,
+  });
+}
+
+export function demoUpdateWizardState(patch: {
+  completeOnboarding?: boolean;
+  resetOnboarding?: boolean;
+  onboardingStep?: number;
+  snoozeAlertId?: string;
+  snoozeHours?: number;
+  clearSnoozes?: boolean;
+  markBriefingSeen?: boolean;
+}): UserWizardState {
+  const s = getDemoState();
+  const now = Date.now();
+  const next = normalizeWizardState(s.wizardState);
+  const dismissed = { ...next.dismissedAlerts };
+
+  if (patch.clearSnoozes) {
+    for (const k of Object.keys(dismissed)) delete dismissed[k];
+  }
+  if (patch.snoozeAlertId) {
+    const hours = Math.max(1, Math.min(patch.snoozeHours ?? 24, 720));
+    dismissed[patch.snoozeAlertId] = new Date(now + hours * 3600000).toISOString();
+  }
+  if (patch.onboardingStep !== undefined) {
+    next.onboardingStep = Math.max(0, Math.min(2, Math.floor(patch.onboardingStep)));
+  }
+  if (patch.completeOnboarding) {
+    next.onboardingCompletedAt = new Date(now).toISOString();
+    next.onboardingStep = 2;
+  }
+  if (patch.resetOnboarding) {
+    next.onboardingCompletedAt = null;
+    next.onboardingStep = 0;
+  }
+  if (patch.markBriefingSeen) {
+    next.lastBriefingSeenAt = new Date(now).toISOString();
+  }
+
+  s.wizardState = {
+    onboardingCompletedAt: next.onboardingCompletedAt,
+    onboardingStep: next.onboardingStep,
+    dismissedAlerts: dismissed,
+    lastBriefingSeenAt: next.lastBriefingSeenAt,
+  };
+  emitDemoChange();
+  return s.wizardState;
 }

@@ -2,12 +2,64 @@
 
 export type KmaasModule = "kas" | "dke" | "crypto" | "kacls";
 
+export interface LiveSepConfigStatus {
+  configured: boolean;
+  apiUrlConfigured: boolean;
+  apiKeyNameConfigured: boolean;
+  apiKeyValueConfigured: boolean;
+  apiBaseUrl: string | null;
+  keyVersionNoPrefix: boolean;
+  authScheme: "basic";
+}
+
+function sanitizeSepBaseUrl(raw: string | undefined): string | null {
+  const trimmed = raw?.trim();
+  if (!trimmed) return null;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== "https:" && parsed.protocol !== "http:") return null;
+    const path = parsed.pathname.replace(/\/+$/, "");
+    return `${parsed.origin}${path}`;
+  } catch {
+    return null;
+  }
+}
+
 export function isLiveSepConfigured(): boolean {
   return Boolean(
-    process.env["SEP_API_URL"] &&
-    process.env["SEP_API_KEY_NAME"] &&
-    process.env["SEP_API_KEY_VALUE"],
+    sanitizeSepBaseUrl(process.env["SEP_API_URL"]) &&
+    process.env["SEP_API_KEY_NAME"]?.trim() &&
+    process.env["SEP_API_KEY_VALUE"]?.trim(),
   );
+}
+
+export function getLiveSepConfigStatus(): LiveSepConfigStatus {
+  const apiBaseUrl = sanitizeSepBaseUrl(process.env["SEP_API_URL"]);
+  const apiUrlConfigured = Boolean(apiBaseUrl);
+  const apiKeyNameConfigured = Boolean(process.env["SEP_API_KEY_NAME"]?.trim());
+  const apiKeyValueConfigured = Boolean(process.env["SEP_API_KEY_VALUE"]?.trim());
+  const keyVersionNoPrefix = ["1", "true"].includes(
+    (process.env["SEP_KEY_VERSION_NO_PREFIX"] ?? "").trim().toLowerCase(),
+  );
+  return {
+    configured: apiUrlConfigured && apiKeyNameConfigured && apiKeyValueConfigured,
+    apiUrlConfigured,
+    apiKeyNameConfigured,
+    apiKeyValueConfigured,
+    apiBaseUrl,
+    keyVersionNoPrefix,
+    authScheme: "basic",
+  };
+}
+
+export function buildKmaasTenantUrl(
+  apiBaseUrl: string | null,
+  sepTenantId: string | null,
+): string | null {
+  const cleanBase = sanitizeSepBaseUrl(apiBaseUrl ?? undefined);
+  const cleanTenant = sepTenantId?.trim();
+  if (!cleanBase || !cleanTenant) return null;
+  return `${cleanBase}/api/v1/${encodeURIComponent(cleanTenant)}`;
 }
 
 export async function sepFetch<T = unknown>(
